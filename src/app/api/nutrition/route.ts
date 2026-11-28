@@ -184,7 +184,7 @@ export async function POST(request: Request) {
         if ((tplCount ?? 0) >= caps.maxDietTemplates) {
           return NextResponse.json(
             {
-              error: `Alcanzaste el límite de ${caps.maxDietTemplates} plantillas de dieta de tu plan actual. Mejora tu plan para crear más.`,
+              error: `Alcanzaste el límite de ${caps.maxDietTemplates} plantillas de dieta de tu plan Inicio / Free. Sube a Coach Pro para desbloquear plantillas ilimitadas, cero anuncios y reportes PDF con tu marca.`,
             },
             { status: 403 }
           );

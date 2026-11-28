@@ -22,7 +22,6 @@ import {
   X,
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
-import { canInviteMoreStudents, getSaasPlanById } from "@/lib/saas-plans";
 import {
   AVAILABLE_DAYS_OPTIONS,
   computeBmi,
@@ -131,20 +130,7 @@ export function InviteStudentModal({ open, onClose }: InviteStudentModalProps) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [open, onClose]);
 
-  const occupiedSlots = useMemo(
-    () =>
-      students.filter(
-        (s) => s.invite_status === "active" || isPendingInviteStatus(s.invite_status)
-      ).length,
-    [students]
-  );
-
-  const currentSaasPlan = getSaasPlanById(coachProfile.saas_plan_tier);
-  const quota = canInviteMoreStudents(
-    occupiedSlots,
-    coachProfile.saas_plan_tier,
-    coachProfile.saas_student_limit
-  );
+  // Alumnos ilimitados en todos los planes: sin bloqueo por cuota.
 
   const bmi = useMemo(
     () => computeBmi(meas.weight_kg, meas.height_cm),
@@ -240,14 +226,6 @@ export function InviteStudentModal({ open, onClose }: InviteStudentModalProps) {
     if (duplicateLocal) {
       setInviteError(
         "Este alumno ya forma parte de tu cartera o tiene una solicitud pendiente contigo."
-      );
-      return;
-    }
-
-    if (!quota.allowed && quota.limit !== null) {
-      setIsQuotaError(true);
-      setInviteError(
-        `Has alcanzado el límite de ${quota.limit} alumnos de tu plan ${currentSaasPlan.name}. Actualiza tu plan en MXN para invitar más alumnos.`
       );
       return;
     }

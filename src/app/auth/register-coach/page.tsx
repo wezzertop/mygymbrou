@@ -180,7 +180,7 @@ function RegisterCoachContent() {
           brand_name: brandName,
           specialty,
           saas_plan_tier: "free",
-          saas_student_limit: 5,
+          saas_student_limit: null,
           terms_accepted_at: termsTimestamp,
         });
       }

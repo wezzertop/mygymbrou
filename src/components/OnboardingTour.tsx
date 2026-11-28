@@ -58,7 +58,7 @@ const COACH_STEPS: TourStep[] = [
     subtitle: "Paso 3 · Vinculación automática",
     description:
       "Envía una invitación personalizada con enlace único. Tu alumno crea su cuenta rápida (o acepta en 1 clic si ya tiene cuenta) y entra gratis a su app móvil.",
-    tip: "Tu contador de alumnos activos y cupo disponible se actualiza al instante.",
+    tip: "Alumnos ilimitados en todos los planes: tu contador de alumnos activos se actualiza al instante.",
     href: "/coach/students?invite=true",
     ctaLabel: "Invitar Alumno",
     icon: UserPlus,

@@ -317,7 +317,7 @@ export async function POST(request: Request) {
         return NextResponse.json(
           {
             error:
-              "Las plantillas reutilizables de rutinas están disponibles a partir del plan Coach Base.",
+              "Las plantillas reutilizables de rutinas están disponibles en Coach Pro ($599 MXN/mes) y Estudio / Team. Desbloquea plantillas ilimitadas, cero anuncios y reportes PDF con tu marca.",
           },
           { status: 403 }
         );

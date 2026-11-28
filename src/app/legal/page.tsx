@@ -73,13 +73,15 @@ export default function LegalPage() {
             </div>
 
             <div>
-              <h3 className="font-semibold text-white">1.3 Planes, Cupos y Publicidad</h3>
+              <h3 className="font-semibold text-white">1.3 Planes, Alumnos Ilimitados y Publicidad</h3>
               <p className="mt-1 text-zinc-400">
-                El plan Inicio / Free incluye hasta 5 alumnos activos con funciones
-                básicas y puede mostrar espacios publicitarios discretos. Al contratar
-                cualquier plan de pago en Pesos Mexicanos (Coach Base, Coach Pro o
-                Estudio / Gym, con IVA incluido), la publicidad se elimina por completo
-                tanto para el Coach como para todos sus Alumnos vinculados.
+                Todos los planes de MiGymBrou incluyen alumnos ilimitados sin tope de
+                cartera. El plan Inicio / Free ($0 MXN/mes) incluye herramientas base y
+                muestra un bloque discreto de publicidad en panel. Al contratar un plan
+                de pago en Pesos Mexicanos (Coach Pro $599 MXN/mes o Estudio / Team
+                $1,199 MXN/mes, con IVA y Stripe incluidos), la publicidad se elimina por
+                completo y se desbloquean plantillas ilimitadas, reportes PDF con marca
+                propia y funciones avanzadas.
               </p>
             </div>
 

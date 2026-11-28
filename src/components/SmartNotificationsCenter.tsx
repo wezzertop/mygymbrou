@@ -222,7 +222,7 @@ export function SmartNotificationsCenter({
           kind: "payment",
           title: "Plan Inicio / Free activo",
           message:
-            "Actualiza a Coach Base ($449 MXN) para quitar anuncios, desbloquear citas ilimitadas y hasta 10 plantillas de dieta.",
+            "Actualiza a Coach Pro ($599 MXN/mes) para desbloquear plantillas ilimitadas, cero anuncios y reportes PDF con tu marca.",
           href: "/coach/plans?tab=saas",
           isSmart: true,
         });

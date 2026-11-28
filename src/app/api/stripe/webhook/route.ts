@@ -102,7 +102,7 @@ export async function POST(request: Request) {
       case "checkout.session.completed": {
         const session = event.data.object as Stripe.Checkout.Session;
         const coachId = session.metadata?.coach_id || session.metadata?.user_id;
-        const targetPlan = (session.metadata?.target_plan || "base") as SaasPlanTier;
+        const targetPlan = (session.metadata?.target_plan || "pro") as SaasPlanTier;
         const referralCodeId = session.metadata?.referral_code_id || "";
         const customerId =
           typeof session.customer === "string"
@@ -182,12 +182,12 @@ export async function POST(request: Request) {
               const currentCount = (existingQueue || []).length;
 
               if (currentCount < cap) {
-                const sponsorTier = (sponsor?.saas_plan_tier || "base") as SaasPlanTier;
+                const sponsorTier = (sponsor?.saas_plan_tier || "pro") as SaasPlanTier;
                 const sponsorPlan = getSaasPlanById(sponsorTier);
                 const lockedPrice =
                   sponsorPlan.priceMxn > 0
                     ? sponsorPlan.priceMxn
-                    : getSaasPlanById("base").priceMxn;
+                    : getSaasPlanById("pro").priceMxn;
 
                 await admin.from("referral_reward_queue").insert({
                   sponsor_coach_id: redemption.sponsor_coach_id,
@@ -283,7 +283,7 @@ export async function POST(request: Request) {
               coach_id: coach.id,
               stripe_invoice_id: invoice.id,
               stripe_subscription_id: subscriptionId,
-              plan_tier: coach.saas_plan_tier || "base",
+              plan_tier: coach.saas_plan_tier || "pro",
               amount_paid_mxn: amountPaidMxn,
               currency: invoice.currency || "mxn",
               status: "paid",
@@ -378,7 +378,7 @@ export async function POST(request: Request) {
             user_id: coach.id,
             title: "Pago de suscripción rechazado",
             message:
-              "No pudimos cobrar tu renovación mensual. Actualiza tu tarjeta desde Administrar Facturación para mantener tus cupos activos.",
+              "No pudimos cobrar tu renovación mensual. Actualiza tu tarjeta desde Administrar Facturación para mantener activas tus herramientas Pro (plantillas ilimitadas, 0% anuncios y reportes PDF con tu marca).",
             type: "subscription",
             is_read: false,
           });

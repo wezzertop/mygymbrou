@@ -359,7 +359,7 @@ export async function POST(request: Request) {
         await admin.from("notifications").insert({
           user_id: targetCoachId,
           title: `¡Plan ${planConfig.name} activado!`,
-          message: `Tu pago SPEI fue aprobado. Ya cuentas con ${planConfig.studentLimitLabel} y 0% publicidad.`,
+          message: `Tu pago SPEI fue aprobado. Tu plan ${planConfig.name} ya está activo con alumnos ilimitados, plantillas ilimitadas, 0% publicidad y reportes PDF con tu marca.`,
           type: "subscription",
         });
       } else if (decision === "rechazado" && targetCoachId) {

@@ -21,16 +21,25 @@ export function getStripeClient(): Stripe | null {
 export function getStripePriceIdForTier(
   tier: SaasPlanTier | string
 ): string | null {
-  if (tier === "base") return process.env.NEXT_PUBLIC_STRIPE_PRICE_BASE?.trim() || null;
-  if (tier === "pro") return process.env.NEXT_PUBLIC_STRIPE_PRICE_PRO?.trim() || null;
+  if (tier === "pro" || tier === "base") {
+    return (
+      process.env.NEXT_PUBLIC_STRIPE_PRICE_PRO?.trim() ||
+      process.env.NEXT_PUBLIC_STRIPE_PRICE_BASE?.trim() ||
+      null
+    );
+  }
   if (tier === "studio") return process.env.NEXT_PUBLIC_STRIPE_PRICE_STUDIO?.trim() || null;
   return null;
 }
 
 export function getTierFromStripePriceId(priceId?: string | null): SaasPlanTier | null {
   if (!priceId) return null;
-  if (priceId === process.env.NEXT_PUBLIC_STRIPE_PRICE_BASE?.trim()) return "base";
-  if (priceId === process.env.NEXT_PUBLIC_STRIPE_PRICE_PRO?.trim()) return "pro";
+  if (
+    priceId === process.env.NEXT_PUBLIC_STRIPE_PRICE_PRO?.trim() ||
+    priceId === process.env.NEXT_PUBLIC_STRIPE_PRICE_BASE?.trim()
+  ) {
+    return "pro";
+  }
   if (priceId === process.env.NEXT_PUBLIC_STRIPE_PRICE_STUDIO?.trim()) return "studio";
   return null;
 }

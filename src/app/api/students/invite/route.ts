@@ -3,7 +3,6 @@ import {
   createAdminSupabaseClient,
   createServerSupabaseClient,
 } from "@/lib/supabase/server";
-import { canInviteMoreStudents, getSaasPlanById } from "@/lib/saas-plans";
 import { needsPasswordSetup } from "@/lib/auth-helpers";
 import type { InitialMeasurementsInput } from "@/types/database";
 
@@ -154,19 +153,14 @@ export async function POST(request: Request) {
     }
     const resolvedCoachId = user.id;
 
-    // 1. Validar cupo del plan SaaS del Coach (Free 5, Base 15, Pro 50, Studio 150)
-    const [{ data: coachProfile }, { count: rosterCount }, { data: existingRelation }] =
+    // 1. Obtener perfil del Coach y validar duplicados (alumnos ilimitados en todos los planes)
+    const [{ data: coachProfile }, { data: existingRelation }] =
       await Promise.all([
         adminClient
           .from("profiles")
-          .select("saas_plan_tier, saas_student_limit, full_name, brand_name")
+          .select("saas_plan_tier, full_name, brand_name")
           .eq("id", resolvedCoachId)
           .maybeSingle(),
-        adminClient
-          .from("coach_students")
-          .select("id", { count: "exact", head: true })
-          .eq("coach_id", resolvedCoachId)
-          .in("invite_status", ACTIVE_OR_PENDING_STATUSES),
         adminClient
           .from("coach_students")
           .select("id, invite_status, student_id")
@@ -187,26 +181,6 @@ export async function POST(request: Request) {
           code: "ALREADY_IN_ROSTER",
         },
         { status: 409 }
-      );
-    }
-
-    const planTier = coachProfile?.saas_plan_tier || "free";
-    const quota = canInviteMoreStudents(
-      rosterCount || 0,
-      planTier,
-      coachProfile?.saas_student_limit
-    );
-
-    if (!quota.allowed && quota.limit !== null) {
-      const planInfo = getSaasPlanById(planTier);
-      return NextResponse.json(
-        {
-          error: `Has alcanzado el límite de ${quota.limit} alumnos de tu plan ${planInfo.name}. Actualiza tu plan en MXN para invitar más alumnos.`,
-          code: "QUOTA_EXCEEDED",
-          limit: quota.limit,
-          currentCount: rosterCount || 0,
-        },
-        { status: 403 }
       );
     }
 

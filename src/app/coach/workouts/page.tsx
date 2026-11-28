@@ -459,9 +459,9 @@ export default function CoachWorkoutsPage() {
       {!capabilities.canUseReusableTemplates && (
         <div className="flex flex-col gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3.5 py-2.5 text-[11px] text-amber-200 sm:flex-row sm:items-center sm:justify-between">
           <span>
-            <strong className="text-amber-300">Requiere plan mayor:</strong> las
-            plantillas reutilizables se desbloquean en{" "}
-            <strong className="text-white">Coach Base ($449 MXN/mes)</strong>.
+            <strong className="text-amber-300">Función Coach Pro:</strong> desbloquea
+            plantillas reutilizables ilimitadas, cero anuncios y reportes PDF con tu marca en{" "}
+            <strong className="text-white">Coach Pro ($599 MXN/mes)</strong>.
           </span>
           <Link
             href="/coach/plans?tab=saas&reason=workouts"

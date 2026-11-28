@@ -12,10 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
-import {
-  canInviteMoreStudents,
-  getSaasPlanById,
-} from "@/lib/saas-plans";
+import { getSaasPlanById } from "@/lib/saas-plans";
 import {
   VerificationStatusPill,
   VerifiedPersonBadge,
@@ -66,13 +63,7 @@ function CoachStudentsContent() {
   const endedCount = students.filter(
     (s) => s.invite_status === "finalizado" || s.invite_status === "inactive"
   ).length;
-  const occupiedSlots = activeCount + pendingCount;
   const currentSaasPlan = getSaasPlanById(coachProfile.saas_plan_tier);
-  const quota = canInviteMoreStudents(
-    occupiedSlots,
-    coachProfile.saas_plan_tier,
-    coachProfile.saas_student_limit
-  );
 
   const filtered = students.filter((s) => {
     const matchesQuery =
@@ -113,7 +104,7 @@ function CoachStudentsContent() {
         </button>
       </div>
 
-      {/* Live Plan Quota & Roster Counter Bar */}
+      {/* Clean Unlimited Roster Counter Bar */}
       <div className="flex flex-col justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#0e0f12] p-3.5 sm:flex-row sm:items-center sm:p-4">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
@@ -121,50 +112,21 @@ function CoachStudentsContent() {
               {currentSaasPlan.name}
             </span>
             <span className="text-xs font-medium text-zinc-200">
-              {activeCount} activos · {pendingCount} pendientes
+              Alumnos activos: {activeCount} — Sin límite
             </span>
           </div>
           <p className="text-[11px] text-zinc-400">
-            {quota.limit === null
-              ? "Cupo ilimitado de alumnos."
-              : `Cupo: ${occupiedSlots} de ${quota.limit} alumnos`}
+            {pendingCount > 0
+              ? `${pendingCount} invitación(es) pendiente(s) · Invita a todos los alumnos que necesites sin tope.`
+              : "Alumnos ilimitados en todos los planes. Tus alumnos acceden gratis con tu invitación."}
           </p>
         </div>
         <div className="flex items-center justify-between gap-3 sm:justify-end">
-          {quota.limit !== null && (
-            <div className="flex-1 sm:w-36 sm:flex-none">
-              <div className="h-2 overflow-hidden rounded-full bg-white/[0.06]">
-                <div
-                  className={`h-full rounded-full transition-all ${
-                    !quota.allowed
-                      ? "bg-rose-500"
-                      : occupiedSlots / quota.limit >= 0.8
-                      ? "bg-amber-400"
-                      : "bg-emerald-400"
-                  }`}
-                  style={{
-                    width: `${Math.min(
-                      100,
-                      Math.round((occupiedSlots / quota.limit) * 100)
-                    )}%`,
-                  }}
-                />
-              </div>
-            </div>
-          )}
           <Link
-            href={
-              quota.allowed
-                ? "/coach/plans?tab=saas"
-                : "/coach/plans?tab=saas&reason=students"
-            }
-            className={`shrink-0 whitespace-nowrap rounded-lg px-3 py-1.5 text-[11px] font-bold transition ${
-              quota.allowed
-                ? "border border-white/15 bg-[#060607] text-emerald-300 hover:border-white/25"
-                : "bg-emerald-500 text-[#0a0a0a] hover:bg-emerald-400"
-            }`}
+            href="/coach/plans?tab=saas"
+            className="shrink-0 whitespace-nowrap rounded-lg border border-white/15 bg-[#060607] px-3 py-1.5 text-[11px] font-bold text-emerald-300 transition hover:border-white/25"
           >
-            {quota.allowed ? "Mi plan" : "Subir de plan →"}
+            Mi plan
           </Link>
         </div>
       </div>
@@ -494,8 +456,8 @@ function CoachStudentsContent() {
 
             <div className="space-y-1.5 rounded-xl border border-emerald-500/20 bg-emerald-500/[0.06] p-3 text-xs text-zinc-300">
               <p>
-                • <strong className="text-emerald-400">Libera 1 cupo</strong> en tu
-                plan inmediatamente para invitar a otro alumno.
+                • <strong className="text-emerald-400">Baja ordenada:</strong> el alumno
+                pasará a tu pestaña de asesoramientos finalizados.
               </p>
               <p>
                 • <strong className="text-white">Historial íntegro:</strong> el alumno
@@ -529,7 +491,7 @@ function CoachStudentsContent() {
                 onClick={() => {
                   endStudentCoaching(endingRelation.id, endReason);
                   setStatusToast(
-                    `Asesoramiento de ${endingRelation.name} finalizado. Se liberó 1 cupo en tu plan.`
+                    `Asesoramiento de ${endingRelation.name} finalizado correctamente.`
                   );
                   setTimeout(() => setStatusToast(null), 4000);
                   setEndingRelation(null);

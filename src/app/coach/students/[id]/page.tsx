@@ -315,7 +315,7 @@ export default function Student360Page() {
     ) {
       const planInfo = getSaasPlanById(coachProfile.saas_plan_tier);
       showToast(
-        `Límite alcanzado: tu plan ${planInfo.name} permite ${caps.maxAssessmentsPerStudentPerMonth} evaluación(es) por alumno al mes. Mejora tu plan para registrar más.`
+        `Límite alcanzado: tu plan ${planInfo.name} permite ${caps.maxAssessmentsPerStudentPerMonth} evaluación por alumno al mes. Sube a Coach Pro ($599 MXN/mes) para evaluaciones ilimitadas.`
       );
       return;
     }
@@ -608,8 +608,8 @@ export default function Student360Page() {
               </div>
               <div className="space-y-1.5 rounded-xl border border-emerald-500/20 bg-emerald-500/[0.06] p-3 text-xs text-zinc-300">
                 <p>
-                  • <strong className="text-emerald-400">Libera 1 cupo</strong> en tu
-                  plan inmediatamente.
+                  • <strong className="text-emerald-400">Baja ordenada:</strong> el alumno
+                  pasa a tu historial de asesoramientos finalizados.
                 </p>
                 <p>
                   • <strong className="text-white">Historial íntegro:</strong> el alumno
@@ -642,7 +642,7 @@ export default function Student360Page() {
                     endStudentCoaching(student.id, endReason);
                     setEndModalOpen(false);
                     showToast(
-                      "Asesoramiento finalizado. Se liberó 1 cupo en tu plan."
+                      "Asesoramiento finalizado correctamente."
                     );
                   }}
                   className="h-10 flex-1 rounded-xl bg-rose-500 text-xs font-bold text-white hover:bg-rose-400"

@@ -77,7 +77,7 @@ export async function applyNextReferralRewardToStripe(
     return { applied: false, reason: "empty_queue" };
   }
 
-  const currentTier = (coach.saas_plan_tier || "base") as SaasPlanTier;
+  const currentTier = (coach.saas_plan_tier || "pro") as SaasPlanTier;
   const currentPlan = getSaasPlanById(currentTier);
   const lockedPrice = Number(nextReward.locked_plan_price_mxn || currentPlan.priceMxn);
   const discountPercent = Math.min(
@@ -89,7 +89,7 @@ export async function applyNextReferralRewardToStripe(
     {
       discount_percent: discountPercent,
       locked_plan_price_mxn: lockedPrice,
-      plan_at_grant: (nextReward.plan_at_grant || "base") as SaasPlanTier,
+      plan_at_grant: (nextReward.plan_at_grant || "pro") as SaasPlanTier,
     },
     currentTier
   );

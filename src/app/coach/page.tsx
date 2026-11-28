@@ -16,7 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { getDaysRemaining, useApp } from "@/context/AppContext";
-import { canInviteMoreStudents, getSaasPlanById } from "@/lib/saas-plans";
+import { getSaasPlanById } from "@/lib/saas-plans";
 import { DynamicBannerHeader } from "@/components/DynamicBannerHeader";
 import { FreeTierAdSlot } from "@/components/FreeTierAdSlot";
 
@@ -112,12 +112,6 @@ export default function CoachDashboardPage() {
     .reduce((sum, s) => sum + Number(s.subscription_price || 0), 0);
 
   const currentSaasPlan = getSaasPlanById(coachProfile.saas_plan_tier);
-  const occupiedSlots = activeStudents.length + pendingInvites.length;
-  const quota = canInviteMoreStudents(
-    occupiedSlots,
-    coachProfile.saas_plan_tier,
-    coachProfile.saas_student_limit
-  );
 
   const openQuickModal = (
     mode: QuickModal,
@@ -176,9 +170,7 @@ export default function CoachDashboardPage() {
               <span className="truncate">{currentSaasPlan.name}</span>
               <span className="h-1 w-1 shrink-0 rounded-full bg-zinc-600" />
               <span className="shrink-0 font-semibold tabular-nums text-emerald-400">
-                {quota.limit === null
-                  ? `${occupiedSlots}/∞`
-                  : `${occupiedSlots}/${quota.limit}`}
+                {activeStudents.length} activos · Sin límite
               </span>
             </Link>
             <Link

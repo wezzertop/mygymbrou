@@ -97,14 +97,15 @@ export default function TerminosPage() {
             <p>
               Los planes de suscripción para Coaches se expresan en{" "}
               <strong className="text-zinc-200">
-                Pesos Mexicanos (MXN) con IVA incluido
-              </strong>
-              . El plan <em>Inicio / Free</em> (hasta 5 alumnos activos) incluye espacios
-              publicitarios discretos en la app; los planes de pago (<em>Coach Base</em>{" "}
-              hasta 15 alumnos, <em>Coach Pro</em> hasta 50 alumnos y{" "}
-              <em>Estudio / Gym</em> hasta 150 alumnos y 5 coaches base) ofrecen
-              experiencia <strong className="text-emerald-400">0% publicidad</strong> para
-              el Coach y sus alumnos vinculados.
+                Pesos Mexicanos (MXN) con IVA y Stripe incluidos
+              </strong>{" "}
+              y ofrecen <strong className="text-emerald-400">alumnos ilimitados en todos los niveles</strong>.
+              El plan <em>Inicio / Free</em> ($0 MXN/mes) incluye catálogo completo, 2 plantillas de dieta,
+              1 evaluación antropométrica mensual por alumno, 1 paquete de asesoría, reportes PDF estándar y un
+              bloque discreto de publicidad en panel. Los planes de pago (<em>Coach Pro</em> a $599 MXN/mes y{" "}
+              <em>Estudio / Team</em> a $1,199 MXN/mes con hasta 5 coaches, biblioteca compartida y marca blanca)
+              ofrecen experiencia <strong className="text-emerald-400">0% publicidad</strong>, plantillas y
+              evaluaciones ilimitadas, reportes PDF personalizados con tu marca y posicionamiento destacado.
             </p>
           </div>
         </section>
@@ -119,7 +120,7 @@ export default function TerminosPage() {
           </div>
           <div className="space-y-3 text-xs leading-relaxed text-zinc-400 sm:text-sm">
             <p>
-              Los precios, tarifas en MXN, límites de cupo, estructura de planes y
+              Los precios, tarifas en MXN, capacidades por nivel, estructura de planes y
               funcionalidades disponibles dentro de{" "}
               <strong className="text-zinc-200">MiGymBrou</strong> están sujetos a las
               reglas comerciales y criterios operativos de la plataforma. MiGymBrou se
@@ -217,7 +218,7 @@ export default function TerminosPage() {
               nutricionales, citas y seguimiento activo depende de mantener una{" "}
               <strong className="text-zinc-200">vinculación vigente</strong> con un Coach
               cuya suscripción en MiGymBrou se encuentre activa. Cuando un Coach finaliza
-              el asesoramiento de un alumno, se libera dicho cupo en su panel y el alumno
+              el asesoramiento de un alumno, la relación pasa al historial de finalizados y el alumno
               conserva su historial como respaldo personal.
             </p>
           </div>

@@ -105,7 +105,7 @@ const DEMO_REPORTS: UserReport[] = [
 const DEMO_SANCTIONS: UserSanction[] = [];
 
 const demoInitialState: AppState = {
-  coachProfile: { ...DEMO_COACH, saas_plan_tier: "pro", saas_student_limit: 50, has_completed_onboarding: false, onboarding_completed: false, account_status: "active" },
+  coachProfile: { ...DEMO_COACH, saas_plan_tier: "pro", saas_student_limit: null, has_completed_onboarding: false, onboarding_completed: false, account_status: "active" },
   studentProfile: { ...DEMO_ACTIVE_STUDENT, has_completed_onboarding: false, onboarding_completed: false, account_status: "active" },
   coachCertifications: DEMO_COACH_CERTIFICATIONS,
   directoryCoaches: DEMO_DIRECTORY_COACHES,
@@ -158,7 +158,7 @@ const emptyRealState: AppState = {
     full_name: "Mi Cuenta Coach",
     email: "",
     saas_plan_tier: "free",
-    saas_student_limit: 5,
+    saas_student_limit: null,
     has_completed_onboarding: false,
     onboarding_completed: false,
     account_status: "active",
@@ -560,10 +560,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       suspension_reason: profileRes.data?.suspension_reason || undefined,
       suspended_until: profileRes.data?.suspended_until || undefined,
       saas_plan_tier: saasTier,
-      saas_student_limit:
-        profileRes.data?.saas_student_limit !== undefined
-          ? profileRes.data?.saas_student_limit
-          : planConfig.studentLimit,
+      saas_student_limit: null,
       terms_accepted_at:
         profileRes.data?.terms_accepted_at || new Date().toISOString(),
       created_at: profileRes.data?.created_at || new Date().toISOString(),

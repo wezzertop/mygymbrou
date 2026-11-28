@@ -1,14 +1,15 @@
 export type SaasPlanTier = "free" | "base" | "pro" | "studio";
+export type ActiveSaasPlanTier = "free" | "pro" | "studio";
 
 export interface SaasPlanConfig {
-  id: SaasPlanTier;
+  id: ActiveSaasPlanTier;
   name: string;
   badge?: string;
   priceMxn: number;
   priceLabel: string;
   period: string;
   maxPriceMxn?: number;
-  studentLimit: number | null; // null = ilimitado
+  studentLimit: number | null; // null = alumnos ilimitados en todos los planes
   studentLimitLabel: string;
   coachLimitLabel?: string;
   description: string;
@@ -25,132 +26,121 @@ export const SAAS_PLANS_MXN: SaasPlanConfig[] = [
     priceMxn: 0,
     priceLabel: "$0",
     period: "MXN / mes",
-    studentLimit: 5,
-    studentLimitLabel: "Hasta 5 alumnos activos",
+    studentLimit: null,
+    studentLimitLabel: "Alumnos ilimitados",
     description:
-      "Trabaja cómodo con tus primeros 5 alumnos y prueba la plataforma sin costo fijo.",
+      "Empieza gratis sin límite de alumnos. Ideal para digitalizar tu operación y probar la plataforma sin costo fijo.",
     features: [
-      "Hasta 5 alumnos activos",
+      "Alumnos ilimitados (App móvil gratuita para alumnos)",
+      "Catálogo completo (873+ ejercicios con guía visual en español) y asignación directa de rutinas",
+      "Hasta 2 plantillas de dieta activas con imagen",
+      "1 evaluación antropométrica al mes por alumno",
       "1 paquete de asesoría configurable",
-      "Hasta 2 plantillas de dieta (con imagen)",
-      "1 evaluación antropométrica por alumno al mes",
-      "Hasta 2 citas activas · App móvil gratuita para alumnos",
+      "Agenda de citas y calendario operativo básico",
+      "Reportes PDF estándar (con marca MiGymBrou)",
     ],
     excludedFeatures: [
-      "Incluye publicidad en la app (Plan Free)",
-      "Máx. 1 paquete y 2 citas (sin paquetes ni citas ilimitadas)",
-      "Sin plantillas reutilizables de rutinas ni soporte prioritario",
+      "Incluye bloque discreto de publicidad en panel",
+      "Requiere verificación obligatoria de identidad (ID + rostro en 15 días)",
+      "Sin plantillas reutilizables de rutinas ni reportes PDF con tu marca",
     ],
     featured: false,
     ctaLabel: "Empezar Gratis",
   },
   {
-    id: "base",
-    name: "Coach Base",
-    priceMxn: 449,
-    priceLabel: "$449",
-    period: "MXN / mes",
-    studentLimit: 15,
-    studentLimitLabel: "Hasta 15 alumnos activos",
-    description:
-      "Para entrenadores independientes que buscan una experiencia limpia, sin anuncios y con plantillas.",
-    features: [
-      "Hasta 15 alumnos activos",
-      "0% publicidad para ti y tus alumnos",
-      "Paquetes de asesoría y citas ilimitadas",
-      "Hasta 10 plantillas de dieta (con imagen)",
-      "Hasta 2 evaluaciones antropométricas/alumno al mes",
-      "Plantillas reutilizables de rutinas · App móvil gratuita",
-    ],
-    excludedFeatures: [
-      "Sin comparativas visuales 360° ni soporte prioritario",
-      "Solo 1 entrenador (sin equipo multi-coach)",
-    ],
-    featured: false,
-    ctaLabel: "Elegir Coach Base",
-  },
-  {
     id: "pro",
     name: "Coach Pro",
-    badge: "Más Popular",
-    priceMxn: 969,
-    priceLabel: "$969",
+    badge: "Plan Recomendado",
+    priceMxn: 599,
+    priceLabel: "$599",
     period: "MXN / mes",
-    studentLimit: 50,
-    studentLimitLabel: "Hasta 50 alumnos activos",
+    studentLimit: null,
+    studentLimitLabel: "Alumnos ilimitados",
     description:
-      "Para coaches con cartera en crecimiento que necesitan velocidad, control y presentación profesional.",
+      "Productividad total, 0% anuncios y tu marca personal en cada reporte PDF y en el Directorio Público.",
     features: [
-      "Hasta 50 alumnos activos",
-      "0% publicidad en toda la experiencia",
-      "Hasta 30 plantillas de dieta (con imagen)",
-      "Hasta 4 evaluaciones antropométricas/alumno al mes",
-      "Todo lo esencial de Coach Base con mayores límites",
-      "Comparativas visuales 360°, renovaciones y soporte prioritario",
+      "Alumnos ilimitados y 0% publicidad en toda la experiencia",
+      "Plantillas reutilizables ilimitadas de rutinas y secuencias completas",
+      "Plantillas ilimitadas de dietas con fotos, macros y alertas de alergias",
+      "Evaluaciones antropométricas ilimitadas con historial comparativo completo",
+      "Paquetes de asesoría ilimitados para vender distintos planes a tus alumnos",
+      "Reportes PDF personalizados con tu logo y nombre de Coach (Integral, Rutina, Dieta, Progreso)",
+      "Posicionamiento destacado en el Directorio Público de Coaches",
+      "Elegible para programa de referidos (25% dto. 1er mes al invitado y cola mensual 1 por mes)",
     ],
     excludedFeatures: [
-      "Solo 1 entrenador (sin equipo multi-coach)",
+      "1 entrenador (sin gestión de equipo multi-coach ni biblioteca compartida)",
     ],
     featured: true,
     ctaLabel: "Elegir Coach Pro",
   },
   {
     id: "studio",
-    name: "Estudio / Gym",
-    priceMxn: 2199,
-    priceLabel: "$2,199",
+    name: "Estudio / Team",
+    badge: "Multi-Coach",
+    priceMxn: 1199,
+    priceLabel: "$1,199",
     period: "MXN / mes",
-    studentLimit: 150,
-    studentLimitLabel: "Hasta 150 alumnos activos",
-    coachLimitLabel: "Hasta 5 coaches base bajo una misma marca",
+    studentLimit: null,
+    studentLimitLabel: "Alumnos ilimitados",
+    coachLimitLabel: "Hasta 5 coaches bajo un mismo estudio/gimnasio",
     description:
-      "Para estudios de entrenamiento, boxes y equipos multidisciplinarios bien estructurados.",
+      "Para estudios de entrenamiento, gimnasios y equipos que comparten biblioteca, marca blanca y analítica.",
     features: [
-      "Hasta 150 alumnos activos",
-      "Hasta 5 coaches base bajo una misma marca",
-      "0% publicidad en toda la plataforma",
-      "Plantillas de dieta (con imagen) y evaluaciones ilimitadas",
-      "Todo lo esencial de Coach Pro + identidad de estudio",
+      "Todo lo incluido en Coach Pro (alumnos ilimitados y 0% publicidad)",
+      "Gestión multi-entrenador: hasta 5 coaches vinculados bajo un mismo estudio/gimnasio",
+      "Biblioteca compartida de plantillas de rutinas y dietas entre coaches del estudio",
+      "Marca blanca en reportes PDF y perfil (logo e identidad del gimnasio/estudio)",
+      "Analítica consolidada de cartera, citas y cumplimiento del estudio",
     ],
     excludedFeatures: [],
     featured: false,
-    ctaLabel: "Elegir Estudio / Gym",
+    ctaLabel: "Elegir Estudio / Team",
   },
 ];
 
 export const PRICING_FOOTNOTE_MXN =
-  "Precios en Pesos Mexicanos (MXN) con IVA incluido. Tus alumnos acceden completamente gratis mediante tu invitación directa.";
+  "Precios en Pesos Mexicanos (MXN) con IVA y comisión Stripe incluidos. Alumnos ilimitados en todos los planes; tus alumnos acceden gratis con tu invitación.";
 
-export function getSaasPlanById(tier?: SaasPlanTier | string | null): SaasPlanConfig {
-  const found = SAAS_PLANS_MXN.find((p) => p.id === tier);
+/**
+ * Normaliza cualquier tier (incluyendo el tier heredado "base") a uno de los 3 planes vigentes.
+ * Los coaches que estaban en el tier legado "base" reciben automáticamente los beneficios de "pro".
+ */
+export function normalizeSaasPlanTier(
+  tier?: SaasPlanTier | string | null
+): ActiveSaasPlanTier {
+  if (tier === "studio") return "studio";
+  if (tier === "pro" || tier === "base") return "pro";
+  return "free";
+}
+
+export function getSaasPlanById(
+  tier?: SaasPlanTier | string | null
+): SaasPlanConfig {
+  const normalized = normalizeSaasPlanTier(tier);
+  const found = SAAS_PLANS_MXN.find((p) => p.id === normalized);
   return found || SAAS_PLANS_MXN[0];
 }
 
+/**
+ * Alumnos ilimitados en todos los planes: siempre retorna `null` (sin tope).
+ */
 export function getCoachStudentLimit(
-  tier?: SaasPlanTier | string | null,
-  customLimit?: number | null
+  _tier?: SaasPlanTier | string | null,
+  _customLimit?: number | null
 ): number | null {
-  if (typeof customLimit === "number" && customLimit > 0) {
-    return customLimit;
-  }
-  return getSaasPlanById(tier).studentLimit;
+  return null;
 }
 
+/**
+ * Ningún coach es bloqueado al invitar o activar alumnos.
+ */
 export function canInviteMoreStudents(
-  currentCount: number,
-  tier?: SaasPlanTier | string | null,
-  customLimit?: number | null
+  _currentCount: number,
+  _tier?: SaasPlanTier | string | null,
+  _customLimit?: number | null
 ): { allowed: boolean; limit: number | null; remaining: number | null } {
-  const limit = getCoachStudentLimit(tier, customLimit);
-  if (limit === null) {
-    return { allowed: true, limit: null, remaining: null };
-  }
-  const remaining = Math.max(0, limit - currentCount);
-  return {
-    allowed: currentCount < limit,
-    limit,
-    remaining,
-  };
+  return { allowed: true, limit: null, remaining: null };
 }
 
 export function formatMxn(amount: number): string {
@@ -161,6 +151,12 @@ export interface PlanCapabilities {
   canUseReusableTemplates: boolean;
   canScheduleUnlimitedAppointments: boolean;
   canUseVisualComparisons: boolean;
+  canBrandPdfReports: boolean;
+  canWhiteLabelStudio: boolean;
+  isFeaturedInDirectory: boolean;
+  canShareTeamLibrary: boolean;
+  hasStudioAnalytics: boolean;
+  isEligibleForReferrals: boolean;
   hasPrioritySupport: boolean;
   maxCoaches: number;
   maxActiveAppointments: number | null;
@@ -173,55 +169,40 @@ export interface PlanCapabilities {
 export function getPlanCapabilities(
   tier?: SaasPlanTier | string | null
 ): PlanCapabilities {
-  const normalized = (tier || "free") as SaasPlanTier;
-  if (normalized === "free") {
-    return {
-      canUseReusableTemplates: false,
-      canScheduleUnlimitedAppointments: false,
-      canUseVisualComparisons: false,
-      hasPrioritySupport: false,
-      maxCoaches: 1,
-      maxActiveAppointments: 2,
-      maxSubscriptionPackages: 1,
-      maxDietTemplates: 2,
-      maxAssessmentsPerStudentPerMonth: 1,
-      hasAds: true,
-    };
-  }
-  if (normalized === "base") {
-    return {
-      canUseReusableTemplates: true,
-      canScheduleUnlimitedAppointments: true,
-      canUseVisualComparisons: false,
-      hasPrioritySupport: false,
-      maxCoaches: 1,
-      maxActiveAppointments: null,
-      maxSubscriptionPackages: null,
-      maxDietTemplates: 10,
-      maxAssessmentsPerStudentPerMonth: 2,
-      hasAds: false,
-    };
-  }
+  const normalized = normalizeSaasPlanTier(tier);
+
   if (normalized === "pro") {
     return {
       canUseReusableTemplates: true,
       canScheduleUnlimitedAppointments: true,
       canUseVisualComparisons: true,
+      canBrandPdfReports: true,
+      canWhiteLabelStudio: false,
+      isFeaturedInDirectory: true,
+      canShareTeamLibrary: false,
+      hasStudioAnalytics: false,
+      isEligibleForReferrals: true,
       hasPrioritySupport: true,
       maxCoaches: 1,
       maxActiveAppointments: null,
       maxSubscriptionPackages: null,
-      maxDietTemplates: 30,
-      maxAssessmentsPerStudentPerMonth: 4,
+      maxDietTemplates: null,
+      maxAssessmentsPerStudentPerMonth: null,
       hasAds: false,
     };
   }
+
   if (normalized === "studio") {
-    // Estudio / Gym: hasta 150 alumnos, 5 coaches base, plantillas y evaluaciones ilimitadas
     return {
       canUseReusableTemplates: true,
       canScheduleUnlimitedAppointments: true,
       canUseVisualComparisons: true,
+      canBrandPdfReports: true,
+      canWhiteLabelStudio: true,
+      isFeaturedInDirectory: true,
+      canShareTeamLibrary: true,
+      hasStudioAnalytics: true,
+      isEligibleForReferrals: true,
       hasPrioritySupport: true,
       maxCoaches: 5,
       maxActiveAppointments: null,
@@ -231,14 +212,23 @@ export function getPlanCapabilities(
       hasAds: false,
     };
   }
-  // Fallback seguro: cualquier tier desconocido recibe límites Free
+
+  // Inicio / Free: alumnos ilimitados, catálogo completo, 2 plantillas de dieta,
+  // 1 evaluación antropométrica/alumno/mes, 1 paquete de asesoría, agenda operativa básica,
+  // PDF estándar MiGymBrou, bloque discreto de anuncios.
   return {
     canUseReusableTemplates: false,
-    canScheduleUnlimitedAppointments: false,
+    canScheduleUnlimitedAppointments: true,
     canUseVisualComparisons: false,
+    canBrandPdfReports: false,
+    canWhiteLabelStudio: false,
+    isFeaturedInDirectory: false,
+    canShareTeamLibrary: false,
+    hasStudioAnalytics: false,
+    isEligibleForReferrals: false,
     hasPrioritySupport: false,
     maxCoaches: 1,
-    maxActiveAppointments: 2,
+    maxActiveAppointments: null,
     maxSubscriptionPackages: 1,
     maxDietTemplates: 2,
     maxAssessmentsPerStudentPerMonth: 1,
@@ -249,8 +239,8 @@ export function getPlanCapabilities(
 export const PLAN_RANK: Record<SaasPlanTier, number> = {
   free: 0,
   base: 1,
-  pro: 2,
-  studio: 3,
+  pro: 1,
+  studio: 2,
 };
 
 export interface PlanChangeQuote {
@@ -289,8 +279,6 @@ export function calculatePlanChangeQuote(params: {
   const mode: PlanChangeQuote["mode"] =
     toRank > fromRank ? "upgrade" : toRank < fromRank ? "downgrade" : "same";
 
-  // Si tiene fecha de corte registrada, calculamos días exactos restantes (0..30).
-  // Si es un plan de pago sin fecha de corte cargada aún, usamos 15 días de referencia.
   let remainingDays = 0;
   let effectiveCutoffDate = new Date(now.getTime() + 15 * 24 * 60 * 60 * 1000);
 

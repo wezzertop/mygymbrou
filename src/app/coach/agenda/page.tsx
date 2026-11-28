@@ -64,7 +64,7 @@ function CoachAgendaContent() {
     e.preventDefault();
     if (appointmentLimitReached) {
       setToast(
-        "Alcanzaste el límite de 2 citas activas del plan Free. Mejora a Coach Base para agendar sin límites."
+        "Alcanzaste el límite de citas activas de tu plan. Mejora a Coach Pro para desbloquear todas las funciones sin límites."
       );
       setTimeout(() => setToast(null), 4000);
       return;
@@ -135,13 +135,13 @@ function CoachAgendaContent() {
                 {capabilities.maxActiveAppointments} citas activas)
               </p>
               <p className="text-amber-200/80">
-                Mejora a <strong>Coach Base</strong> para agendar citas ilimitadas y eliminar la publicidad.
+                Mejora a <strong>Coach Pro ($599 MXN/mes)</strong> para desbloquear plantillas ilimitadas, cero anuncios y reportes PDF con tu marca.
               </p>
               <Link
                 href="/coach/plans?tab=saas&reason=appointments"
                 className="inline-flex h-8 items-center rounded-full bg-emerald-500 px-3.5 text-[11px] font-bold text-[#0a0a0a] hover:bg-emerald-400"
               >
-                Subir a Coach Base →
+                Subir a Coach Pro →
               </Link>
             </div>
           )}

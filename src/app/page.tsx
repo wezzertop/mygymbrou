@@ -447,18 +447,17 @@ export default function LandingPage() {
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
           <div className="mx-auto max-w-2xl text-center">
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-400">
-              Planes en Pesos Mexicanos
+              Planes en Pesos Mexicanos · Alumnos Ilimitados
             </p>
             <h2 className="mt-3 text-3xl font-semibold tracking-[-0.03em] text-white sm:text-4xl">
-              Precios claros. Sin sorpresas ni comisiones ocultas.
+              Alumnos ilimitados en todos los planes. Sin topes ni comisiones ocultas.
             </h2>
             <p className="mt-3 text-sm text-zinc-400 sm:text-base">
-              IVA y comisión de procesamiento ya incluidos. Comienza gratis y
-              crece al ritmo de tu cartera.
+              IVA y comisión Stripe ya incluidos. Empieza gratis sin límite de alumnos y sube de plan cuando quieras plantillas ilimitadas, 0% anuncios, reportes PDF con tu marca o gestión de equipo.
             </p>
           </div>
 
-          <div className="mt-12 grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="mt-12 grid gap-5 lg:grid-cols-3">
             {SAAS_PLANS_MXN.map((plan) => (
               <div
                 key={plan.id}

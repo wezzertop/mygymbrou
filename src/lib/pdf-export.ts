@@ -7,6 +7,7 @@ import {
   Profile,
   WorkoutPlan,
 } from "@/types/database";
+import { getPlanCapabilities } from "@/lib/saas-plans";
 
 export type PdfExportSection =
   | "full"
@@ -588,6 +589,30 @@ export function exportStudentPdf(payload: StudentPdfPayload): void {
     bodySections.push(renderAppointmentsHtml(appointments));
   }
 
+  const caps = getPlanCapabilities(coach.saas_plan_tier);
+  const brandTitle = caps.canBrandPdfReports
+    ? coach.brand_name || coach.full_name || "Coach Profesional"
+    : "MiGymBrou";
+  const brandEyebrow = caps.canWhiteLabelStudio
+    ? `${brandTitle} · Estudio / Marca Blanca`
+    : caps.canBrandPdfReports
+    ? `${brandTitle} · Coaching Profesional`
+    : "MiGymBrou · Reporte Estándar";
+  const rightBrandLabel = caps.canWhiteLabelStudio
+    ? brandTitle
+    : caps.canBrandPdfReports
+    ? `${brandTitle} · MiGymBrou`
+    : "MiGymBrou";
+  const footerLeft = caps.canWhiteLabelStudio
+    ? `${brandTitle} · Documento confidencial para uso exclusivo del alumno.`
+    : caps.canBrandPdfReports
+    ? `Emitido por ${brandTitle} con MiGymBrou · Documento confidencial para uso exclusivo del alumno.`
+    : "Generado con MiGymBrou (Plan Inicio / Free) · Documento confidencial para uso exclusivo del alumno.";
+  const coachLogoHtml =
+    caps.canBrandPdfReports && coach.avatar_url
+      ? `<img src="${esc(coach.avatar_url)}" alt="${esc(brandTitle)}" style="width:44px;height:44px;border-radius:10px;object-fit:cover;border:1px solid #cbd5e1;flex-shrink:0;" />`
+      : "";
+
   const html = `<!doctype html>
 <html lang="es">
 <head>
@@ -785,13 +810,16 @@ export function exportStudentPdf(payload: StudentPdfPayload): void {
     </div>
 
     <header class="topbar">
-      <div>
-        <p class="brand-eyebrow">${esc(coach.brand_name || "MiGymBrou")} · Coaching Profesional</p>
-        <h1 class="brand-title">${esc(SECTION_TITLES[section])}</h1>
-        <p class="brand-sub">Coach: ${esc(coach.full_name)}${coach.specialty ? ` · ${esc(coach.specialty)}` : ""}</p>
+      <div style="display:flex;align-items:center;gap:12px;">
+        ${coachLogoHtml}
+        <div>
+          <p class="brand-eyebrow">${esc(brandEyebrow)}</p>
+          <h1 class="brand-title">${esc(SECTION_TITLES[section])}</h1>
+          <p class="brand-sub">Coach: ${esc(coach.full_name)}${coach.specialty ? ` · ${esc(coach.specialty)}` : ""}</p>
+        </div>
       </div>
       <div class="doc-meta">
-        <strong>MiGymBrou</strong>
+        <strong>${esc(rightBrandLabel)}</strong>
         <span>Emitido el ${esc(generatedAt)}</span>
       </div>
     </header>
@@ -806,7 +834,7 @@ export function exportStudentPdf(payload: StudentPdfPayload): void {
     ${bodySections.join("")}
 
     <footer class="footer">
-      <span>Generado con MiGymBrou · Documento confidencial para uso exclusivo del alumno.</span>
+      <span>${esc(footerLeft)}</span>
       <span>Consulta a un médico antes de iniciar cambios intensos en entrenamiento o dieta.</span>
     </footer>
   </div>

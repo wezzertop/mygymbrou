@@ -18,6 +18,7 @@ import {
   X,
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
+import { getPlanCapabilities } from "@/lib/saas-plans";
 import { CoachCertification, PublicCoachProfile } from "@/types/database";
 import {
   CertifiedCoachBadge,
@@ -65,22 +66,29 @@ export function CoachDirectoryView({
 
   const filteredCoaches = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return directoryCoaches.filter((c) => {
-      if (onlyVerified && !c.is_verified_identity) return false;
-      if (onlyWithDiplomas && c.certifications.length === 0) return false;
-      if (!q) return true;
-      const inBasic =
-        c.full_name.toLowerCase().includes(q) ||
-        (c.brand_name || "").toLowerCase().includes(q) ||
-        (c.specialty || "").toLowerCase().includes(q) ||
-        (c.city || "").toLowerCase().includes(q);
-      const inCerts = c.certifications.some(
-        (cert) =>
-          cert.title.toLowerCase().includes(q) ||
-          cert.institution.toLowerCase().includes(q)
-      );
-      return inBasic || inCerts;
-    });
+    return directoryCoaches
+      .filter((c) => {
+        if (onlyVerified && !c.is_verified_identity) return false;
+        if (onlyWithDiplomas && c.certifications.length === 0) return false;
+        if (!q) return true;
+        const inBasic =
+          c.full_name.toLowerCase().includes(q) ||
+          (c.brand_name || "").toLowerCase().includes(q) ||
+          (c.specialty || "").toLowerCase().includes(q) ||
+          (c.city || "").toLowerCase().includes(q);
+        const inCerts = c.certifications.some(
+          (cert) =>
+            cert.title.toLowerCase().includes(q) ||
+            cert.institution.toLowerCase().includes(q)
+        );
+        return inBasic || inCerts;
+      })
+      .sort((a, b) => {
+        const aFeatured = getPlanCapabilities(a.saas_plan_tier).isFeaturedInDirectory ? 1 : 0;
+        const bFeatured = getPlanCapabilities(b.saas_plan_tier).isFeaturedInDirectory ? 1 : 0;
+        if (bFeatured !== aFeatured) return bFeatured - aFeatured;
+        return (b.is_verified_identity ? 1 : 0) - (a.is_verified_identity ? 1 : 0);
+      });
   }, [directoryCoaches, query, onlyVerified, onlyWithDiplomas]);
 
   const openInquiryModal = (coach: PublicCoachProfile) => {

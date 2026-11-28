@@ -161,40 +161,40 @@ function CoachPlansContent() {
 
   const UPGRADE_REASON_COPY: Record<string, { title: string; detail: string; recommended: SaasPlanTier }> = {
     packages: {
-      title: "Límite de paquetes alcanzado en tu plan actual",
+      title: "Desbloquea paquetes de asesoría ilimitados",
       detail:
-        "Tu plan Inicio / Free permite configurar máximo 1 paquete de asesoría. Sube a Coach Base ($449 MXN/mes) para crear paquetes ilimitados y quitar anuncios.",
-      recommended: "base",
+        "Tu plan Inicio / Free incluye 1 paquete de asesoría. Sube a Coach Pro ($599 MXN/mes) para desbloquear plantillas ilimitadas, paquetes ilimitados, cero anuncios y reportes PDF con tu marca.",
+      recommended: "pro",
     },
     diets: {
-      title: "Límite de plantillas de dieta alcanzado",
+      title: "Desbloquea plantillas ilimitadas de dietas",
       detail:
-        "Alcanzaste el máximo de plantillas de dieta de tu plan actual. Sube de plan para crear 10, 30 o plantillas ilimitadas con imagen.",
-      recommended: currentSaasPlan.id === "free" ? "base" : currentSaasPlan.id === "base" ? "pro" : "studio",
+        "Tu plan Inicio / Free incluye hasta 2 plantillas de dieta activas con imagen. Sube a Coach Pro ($599 MXN/mes) para desbloquear plantillas ilimitadas, cero anuncios y reportes PDF con tu marca.",
+      recommended: "pro",
     },
     workouts: {
-      title: "Plantillas reutilizables de rutinas disponibles desde Coach Base",
+      title: "Plantillas reutilizables ilimitadas en Coach Pro",
       detail:
-        "En Inicio / Free puedes asignar rutinas directas; para guardar plantillas reutilizables en 1 clic sube a Coach Base ($449 MXN/mes) o superior.",
-      recommended: "base",
+        "En Inicio / Free puedes asignar rutinas directas; sube a Coach Pro ($599 MXN/mes) para desbloquear plantillas reutilizables ilimitadas, cero anuncios y reportes PDF con tu marca.",
+      recommended: "pro",
     },
     appointments: {
-      title: "Límite de 2 citas activas alcanzado en Inicio / Free",
+      title: "Potencia tu operación con Coach Pro",
       detail:
-        "Sube a Coach Base ($449 MXN/mes) o superior para agendar citas ilimitadas con tus alumnos.",
-      recommended: "base",
+        "Sube a Coach Pro ($599 MXN/mes) para desbloquear plantillas ilimitadas, cero anuncios, posicionamiento destacado y reportes PDF con tu marca.",
+      recommended: "pro",
     },
     assessments: {
-      title: "Límite mensual de evaluaciones antropométricas alcanzado",
+      title: "Desbloquea evaluaciones antropométricas ilimitadas",
       detail:
-        "Cada plan incluye un tope mensual de evaluaciones por alumno (1 en Free, 2 en Base, 4 en Pro, ilimitadas en Estudio). Sube de plan para registrar más.",
-      recommended: currentSaasPlan.id === "free" ? "base" : currentSaasPlan.id === "base" ? "pro" : "studio",
+        "Tu plan Inicio / Free incluye 1 evaluación antropométrica al mes por alumno. Sube a Coach Pro ($599 MXN/mes) para evaluaciones ilimitadas con historial comparativo completo.",
+      recommended: "pro",
     },
-    students: {
-      title: "Cupo máximo de alumnos activos alcanzado",
+    branding: {
+      title: "Reportes PDF personalizados con tu marca",
       detail:
-        "Sube a un plan superior para ampliar tu límite de alumnos activos (15 en Base, 50 en Pro, 150 en Estudio / Gym).",
-      recommended: currentSaasPlan.id === "free" ? "base" : currentSaasPlan.id === "base" ? "pro" : "studio",
+        "Sube a Coach Pro ($599 MXN/mes) para emitir reportes PDF con tu logo y nombre de Coach, o a Estudio / Team ($1,199 MXN/mes) para marca blanca total y hasta 5 coaches.",
+      recommended: currentSaasPlan.id === "pro" ? "studio" : "pro",
     },
   };
 
@@ -377,7 +377,7 @@ function CoachPlansContent() {
       setUpgradeReason("packages");
       setTab("saas");
       notify(
-        "Tu plan Inicio / Free permite 1 paquete. Sube a Coach Base para crear paquetes ilimitados."
+        "Tu plan Inicio / Free permite 1 paquete. Sube a Coach Pro ($599 MXN/mes) para desbloquear paquetes y plantillas ilimitadas."
       );
       return;
     }
@@ -549,7 +549,7 @@ function CoachPlansContent() {
           {paymentStatusParam === "success" && (
             <div className="flex items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-4 py-3 text-xs font-semibold text-emerald-300">
               <CheckCircle2 className="h-4 w-4 shrink-0" />
-              ¡Pago completado en Stripe! Tu suscripción y tus nuevos cupos ya están activos.
+              ¡Pago completado en Stripe! Tu suscripción y tus beneficios Pro ya están activos.
             </div>
           )}
           {paymentStatusParam === "canceled" && (
@@ -565,7 +565,7 @@ function CoachPlansContent() {
                 </p>
                 <p className="mt-0.5 text-rose-200/85">
                   No pudimos procesar tu última renovación en Stripe. Actualiza tu
-                  método de pago para conservar tus cupos extendidos.
+                  método de pago para conservar tus plantillas ilimitadas, cero anuncios y reportes con tu marca.
                 </p>
               </div>
               <button
@@ -587,13 +587,10 @@ function CoachPlansContent() {
                 {currentSaasPlan.period})
               </span>
               <p className="text-sm font-bold text-white">
-                {quota.limit === null
-                  ? `Tienes ${occupiedSlots} alumnos en cartera (cupo ilimitado).`
-                  : `Cupo usado: ${occupiedSlots} de ${quota.limit} alumnos (${quota.remaining} disponibles).`}
+                Alumnos activos: {occupiedSlots} — Sin límite
               </p>
               <p className="text-xs text-zinc-400">
-                Actualiza tu plan en cualquier momento con equivalencia transparente de
-                días o administra tu método de pago en Stripe.
+                Todos los planes incluyen alumnos ilimitados. Actualiza cuando quieras desbloquear plantillas ilimitadas, 0% anuncios, reportes PDF con tu marca o equipo multi-coach.
               </p>
               <div className="pt-2">
                 <button
@@ -609,27 +606,6 @@ function CoachPlansContent() {
                 </button>
               </div>
             </div>
-            {quota.limit !== null && (
-              <div className="w-full sm:w-48">
-                <div className="mb-1 flex justify-between text-[11px] font-semibold text-zinc-400">
-                  <span>Uso del cupo</span>
-                  <span>
-                    {Math.min(100, Math.round((occupiedSlots / quota.limit) * 100))}%
-                  </span>
-                </div>
-                <div className="h-2.5 overflow-hidden rounded-full bg-white/[0.06]">
-                  <div
-                    className="h-full rounded-full bg-white hover:bg-zinc-200"
-                    style={{
-                      width: `${Math.min(
-                        100,
-                        Math.round((occupiedSlots / quota.limit) * 100)
-                      )}%`,
-                    }}
-                  />
-                </div>
-              </div>
-            )}
           </div>
 
           {coachProfile.scheduled_downgrade_plan_tier && (
@@ -677,7 +653,7 @@ function CoachPlansContent() {
             </div>
           )}
 
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid gap-4 lg:grid-cols-3">
             {SAAS_PLANS_MXN.map((plan) => {
               const isCurrent = currentSaasPlan.id === plan.id;
               return (
@@ -785,12 +761,12 @@ function CoachPlansContent() {
               <div className="space-y-2 rounded-xl border border-amber-500/35 bg-amber-500/10 p-3.5 text-xs text-amber-100">
                 <p className="flex items-center gap-1.5 font-bold text-amber-300">
                   <Lock className="h-3.5 w-3.5 shrink-0" />
-                  Requiere plan Coach Base o superior
+                  Requiere plan Coach Pro o superior
                 </p>
                 <p className="text-[11px] leading-relaxed text-amber-200/90">
                   Tu plan <strong>{currentSaasPlan.name}</strong> incluye 1 paquete
-                  de asesoría (ya creado). Para configurar múltiples paquetes necesitas
-                  subir a <strong>Coach Base ($449 MXN/mes)</strong>.
+                  de asesoría (ya creado). Sube a <strong>Coach Pro ($599 MXN/mes)</strong>{" "}
+                  para desbloquear paquetes y plantillas ilimitadas, cero anuncios y reportes PDF con tu marca.
                 </p>
                 <button
                   type="button"
@@ -800,7 +776,7 @@ function CoachPlansContent() {
                   }}
                   className="inline-flex h-8 items-center rounded-full bg-emerald-500 px-3.5 text-[11px] font-bold text-[#0a0a0a] transition hover:bg-emerald-400"
                 >
-                  Subir a Coach Base →
+                  Subir a Coach Pro →
                 </button>
               </div>
             )}
