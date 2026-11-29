@@ -2,9 +2,10 @@
 
 import React, { Suspense, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   CheckCircle2,
+  ChevronRight,
   Inbox,
   Search,
   UserMinus,
@@ -19,7 +20,7 @@ import {
 } from "@/components/VerificationBadge";
 import { InviteStudentModal } from "@/components/InviteStudentModal";
 import { isPendingInviteStatus } from "@/lib/student-record-constants";
-import { Button, ResponsiveModal, UI_INPUT } from "@/components/ui";
+import { Button, IconButton, ResponsiveModal, StepGuideCard, UI_INPUT } from "@/components/ui";
 
 type FilterStatus =
   | "all"
@@ -31,6 +32,7 @@ type FilterStatus =
   | "ended";
 
 function CoachStudentsContent() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const {
     students,
@@ -257,17 +259,33 @@ function CoachStudentsContent() {
         </div>
       </div>
 
-      {/* Students List */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      {/* Students List — 100% Touch-Clickable Cards */}
+      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-4">
         {filtered.map((st) => {
           const isPending = isPendingInviteStatus(st.invite_status);
           const isPendingAcceptance = st.invite_status === "pending_acceptance";
           const isEnded =
             st.invite_status === "finalizado" || st.invite_status === "inactive";
+          const cardHref = st.student_id
+            ? `/coach/students/${st.student_id}`
+            : `/auth/activate?token=${st.invite_token}&email=${encodeURIComponent(
+                st.invited_email
+              )}&name=${encodeURIComponent(st.invited_name)}`;
+
           return (
             <div
               key={st.id}
-              className="flex min-w-0 flex-col justify-between gap-4 rounded-xl border border-white/[0.08] bg-[#0e0f12] p-4 transition hover:border-white/[0.08]"
+              role="link"
+              tabIndex={0}
+              aria-label={`Abrir expediente de ${st.invited_name}`}
+              onClick={() => router.push(cardHref)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  router.push(cardHref);
+                }
+              }}
+              className="group flex min-w-0 cursor-pointer flex-col justify-between gap-3.5 rounded-2xl border border-white/[0.08] bg-[#0e0f12] p-4 transition hover:border-emerald-500/35 hover:bg-[#111317] active:scale-[0.99]"
             >
               <div className="flex min-w-0 items-start justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-3">
@@ -275,7 +293,7 @@ function CoachStudentsContent() {
                     <img
                       src={st.avatar_url}
                       alt={st.invited_name}
-                      className="h-12 w-12 shrink-0 rounded-full object-cover ring-2 ring-slate-700"
+                      className="h-12 w-12 shrink-0 rounded-full object-cover ring-2 ring-white/10 transition group-hover:ring-emerald-500/40"
                     />
                   ) : (
                     <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white/[0.06] text-sm font-bold text-emerald-400">
@@ -284,7 +302,7 @@ function CoachStudentsContent() {
                   )}
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
-                      <h2 className="truncate text-base font-bold text-white">
+                      <h2 className="truncate text-base font-bold text-white transition group-hover:text-emerald-300">
                         {st.invited_name}
                       </h2>
                       <VerifiedPersonBadge
@@ -308,7 +326,7 @@ function CoachStudentsContent() {
                 </div>
 
                 <span
-                  className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[10px] font-bold ${
+                  className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold ${
                     isEnded
                       ? "bg-zinc-500/15 text-zinc-400"
                       : isPending
@@ -323,14 +341,14 @@ function CoachStudentsContent() {
                     : isPendingAcceptance
                     ? "Esperando aceptación"
                     : isPending
-                    ? "Pendiente registro"
+                    ? "Pendiente"
                     : st.subscription_status === "active"
                     ? "Activo"
                     : "Pago pendiente"}
                 </span>
               </div>
 
-              <div className="flex items-center justify-between gap-2 border-t border-white/[0.08] pt-3 text-xs">
+              <div className="flex items-center justify-between gap-3 border-t border-white/[0.08] pt-3 text-xs">
                 <div className="min-w-0">
                   <p className="truncate font-semibold text-zinc-200">
                     {st.subscription_plan_name}
@@ -342,44 +360,56 @@ function CoachStudentsContent() {
                   </p>
                 </div>
 
-                <div className="flex shrink-0 items-center gap-1.5">
+                <div className="flex shrink-0 items-center gap-2">
                   {!isEnded && (
-                    <button
-                      type="button"
-                      onClick={() => {
+                    <IconButton
+                      label={`Finalizar asesoramiento de ${st.invited_name}`}
+                      variant="ghost"
+                      size="icon"
+                      className="border border-white/10 bg-white/[0.03] hover:border-rose-500/40 hover:bg-rose-500/10 hover:text-rose-300"
+                      onClick={(e) => {
+                        e.stopPropagation();
                         setEndReason("");
                         setEndingRelation({ id: st.id, name: st.invited_name });
                       }}
-                      title="Finalizar asesoramiento"
-                      aria-label={`Finalizar asesoramiento de ${st.invited_name}`}
-                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-white/[0.03] text-zinc-400 transition hover:border-rose-500/40 hover:bg-rose-500/10 hover:text-rose-300"
                     >
-                      <UserMinus className="h-3.5 w-3.5" />
-                    </button>
+                      <UserMinus className="h-4 w-4" />
+                    </IconButton>
                   )}
-                  {st.student_id ? (
-                    <Link
-                      href={`/coach/students/${st.student_id}`}
-                      className="shrink-0 whitespace-nowrap rounded-xl border border-emerald-500/30 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500 hover:text-zinc-950"
-                    >
-                      Ver expediente
-                    </Link>
-                  ) : (
-                    <Link
-                      href={`/auth/activate?token=${st.invite_token}&email=${encodeURIComponent(
-                        st.invited_email
-                      )}&name=${encodeURIComponent(st.invited_name)}`}
-                      className="shrink-0 whitespace-nowrap rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-300 hover:bg-amber-500/20"
-                    >
-                      Enlace
-                    </Link>
-                  )}
+                  <span
+                    className={`inline-flex h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-xl px-3 text-xs font-semibold transition ${
+                      st.student_id
+                        ? "border border-emerald-500/30 bg-emerald-500/15 text-emerald-300 group-hover:bg-emerald-500 group-hover:text-zinc-950"
+                        : "border border-amber-500/30 bg-amber-500/10 text-amber-300 group-hover:bg-amber-500/20"
+                    }`}
+                  >
+                    {st.student_id ? "Expediente" : "Enlace"}
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </span>
                 </div>
               </div>
             </div>
           );
         })}
       </div>
+
+      <StepGuideCard
+        heading="Gestiona tu cartera en 3 pasos"
+        steps={[
+          {
+            title: "Invita o vincula alumnos",
+            description: "Búscalos por @usuario o envíales un enlace directo de activación.",
+          },
+          {
+            title: "Toca cualquier tarjeta",
+            description: "Abre el expediente completo para ver medidas, rutinas y dieta.",
+          },
+          {
+            title: "Controla cortes y bajas",
+            description: "Filtra por activos, pendientes o por vencer para renovar a tiempo.",
+          },
+        ]}
+      />
 
       {filtered.length === 0 && (
         <div className="rounded-xl border border-dashed border-white/[0.08] bg-[#0e0f12]/40 p-8 text-center">

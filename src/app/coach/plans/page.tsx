@@ -31,7 +31,7 @@ import {
   SAAS_PLANS_MXN,
   SaasPlanTier,
 } from "@/lib/saas-plans";
-import { Button, ResponsiveModal, UI_INPUT } from "@/components/ui";
+import { Button, ResponsiveModal, StepGuideCard, UI_INPUT } from "@/components/ui";
 
 const COACHING_LABELS: Record<CoachingMode, string> = {
   none: "Sin sesiones 1:1",
@@ -740,6 +740,7 @@ function CoachPlansContent() {
           <CoachReferralsCard />
         </div>
       ) : tab === "subscriptions" ? (
+        <div className="space-y-6">
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           {/* Creator Form */}
           <form
@@ -747,43 +748,19 @@ function CoachPlansContent() {
             className="min-w-0 space-y-3.5 rounded-xl border border-white/[0.08] bg-[#0e0f12] p-4 sm:space-y-4 sm:p-5 lg:col-span-5"
           >
             <div className="flex items-center justify-between gap-2">
-              <h2 className="flex items-center gap-2 text-base font-bold text-white">
+              <h2 className="flex items-center gap-2 text-base font-semibold text-white">
                 <Plus className="h-4 w-4 text-emerald-400" />
                 Nuevo plan
               </h2>
-              <span className="rounded-full border border-white/10 bg-[#060607] px-2.5 py-0.5 text-[11px] font-semibold text-emerald-400">
+              <span className="rounded-full border border-white/10 bg-[#060607] px-2.5 py-0.5 text-[11px] font-medium text-emerald-400">
                 {planCaps.maxSubscriptionPackages === null
                   ? `${subscriptionPlans.length} / ∞`
-                  : `${subscriptionPlans.length}/${planCaps.maxSubscriptionPackages} (${currentSaasPlan.name})`}
+                  : `${subscriptionPlans.length}/${planCaps.maxSubscriptionPackages}`}
               </span>
             </div>
 
-            {packageLimitReached && (
-              <div className="space-y-2 rounded-xl border border-amber-500/35 bg-amber-500/10 p-3.5 text-xs text-amber-100">
-                <p className="flex items-center gap-1.5 font-bold text-amber-300">
-                  <Lock className="h-3.5 w-3.5 shrink-0" />
-                  Requiere plan Coach Pro o superior
-                </p>
-                <p className="text-[11px] leading-relaxed text-amber-200/90">
-                  Tu plan <strong>{currentSaasPlan.name}</strong> incluye 1 paquete
-                  de asesoría (ya creado). Sube a <strong>Coach Pro ($599 MXN/mes)</strong>{" "}
-                  para desbloquear paquetes y plantillas ilimitadas, cero anuncios y reportes PDF con tu marca.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setUpgradeReason("packages");
-                    setTab("saas");
-                  }}
-                  className="inline-flex h-8 items-center rounded-full bg-emerald-500 px-3.5 text-[11px] font-bold text-[#0a0a0a] transition hover:bg-emerald-400"
-                >
-                  Subir a Coach Pro →
-                </button>
-              </div>
-            )}
-
             <div>
-              <label className="mb-1 block text-xs text-zinc-300">
+              <label className="mb-1.5 block text-xs font-medium text-zinc-300">
                 Nombre *
               </label>
               <input
@@ -792,7 +769,7 @@ function CoachPlansContent() {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Ej. Plan Trimestral VIP"
-                className="w-full rounded-xl border border-white/15 bg-[#060607] px-3 py-2.5 text-sm text-white"
+                className={UI_INPUT.base}
               />
             </div>
 
@@ -1020,6 +997,24 @@ function CoachPlansContent() {
             ))}
           </div>
         </div>
+        <StepGuideCard
+          heading="Tus planes de asesoría en 3 pasos"
+          steps={[
+            {
+              title: "Define precio y módulos",
+              description: "Elige si incluye rutinas, nutrición, evaluaciones o sesiones 1:1.",
+            },
+            {
+              title: "Asígnalo a tus alumnos",
+              description: "Selecciona el alumno y la fecha de corte se calcula automáticamente.",
+            },
+            {
+              title: "Actualiza sin perder historial",
+              description: "Edita precios o beneficios cuando crezcas sin alterar registros previos.",
+            },
+          ]}
+        />
+        </div>
       ) : (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           <form
@@ -1027,42 +1022,19 @@ function CoachPlansContent() {
             className="min-w-0 space-y-4 rounded-xl border border-white/[0.08] bg-[#0e0f12] p-4 sm:p-5 lg:col-span-5"
           >
             <div className="flex items-center justify-between gap-2">
-              <h2 className="flex items-center gap-2 text-base font-bold text-white">
+              <h2 className="flex items-center gap-2 text-base font-semibold text-white">
                 <Plus className="h-4 w-4 text-emerald-400" />
                 Nueva Plantilla de Dieta
               </h2>
-              <span className="rounded-full border border-white/10 bg-[#060607] px-2.5 py-0.5 text-[11px] font-semibold text-emerald-400">
+              <span className="rounded-full border border-white/10 bg-[#060607] px-2.5 py-0.5 text-[11px] font-medium text-emerald-400">
                 {planCaps.maxDietTemplates === null
                   ? `${dietTemplatesCount} / ∞`
-                  : `${dietTemplatesCount}/${planCaps.maxDietTemplates} (${currentSaasPlan.name})`}
+                  : `${dietTemplatesCount}/${planCaps.maxDietTemplates}`}
               </span>
             </div>
 
-            {dietLimitReached && (
-              <div className="space-y-2 rounded-xl border border-amber-500/35 bg-amber-500/10 p-3.5 text-xs text-amber-100">
-                <p className="flex items-center gap-1.5 font-bold text-amber-300">
-                  <Lock className="h-3.5 w-3.5 shrink-0" />
-                  Requiere un plan superior
-                </p>
-                <p className="text-[11px] leading-relaxed text-amber-200/90">
-                  Alcanzaste el límite de {planCaps.maxDietTemplates} plantillas de
-                  dieta en <strong>{currentSaasPlan.name}</strong>. Sube de plan para
-                  desbloquear 10, 30 o plantillas ilimitadas con imagen.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setUpgradeReason("diets");
-                    setTab("saas");
-                  }}
-                  className="inline-flex h-8 items-center rounded-full bg-emerald-500 px-3.5 text-[11px] font-bold text-[#0a0a0a] transition hover:bg-emerald-400"
-                >
-                  Subir de plan →
-                </button>
-              </div>
-            )}
             <div>
-              <label className="mb-1 block text-xs text-zinc-400">
+              <label className="mb-1.5 block text-xs font-medium text-zinc-300">
                 Nombre del plan nutricional *
               </label>
               <input
@@ -1071,7 +1043,7 @@ function CoachPlansContent() {
                 value={dTitle}
                 onChange={(e) => setDTitle(e.target.value)}
                 placeholder="Ej. Definición Moderada 1,900 kcal"
-                className="w-full rounded-xl border border-white/15 bg-[#060607] px-3 py-2.5 text-sm text-white"
+                className={UI_INPUT.base}
               />
             </div>
             <div className="grid grid-cols-2 gap-3">

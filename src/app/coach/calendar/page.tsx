@@ -13,6 +13,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
+import { StepGuideCard } from "@/components/ui";
 
 const WEEKDAY_HEADERS = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
 
@@ -236,27 +237,27 @@ export default function CoachCalendarPage() {
         </div>
       </div>
 
-      {/* Legend */}
-      <div className="flex flex-wrap gap-3 text-[11px] text-zinc-300">
-        <span className="flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
+      {/* Legend — Styled Capsules */}
+      <div className="flex flex-wrap gap-1.5">
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300">
+          <span className="h-1.5 w-3 rounded-full bg-emerald-400" />
           Cumplió rutina
         </span>
-        <span className="flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-zinc-400" />
-          Rutina programada
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-zinc-500/35 bg-zinc-500/15 px-2.5 py-0.5 text-[11px] font-medium text-zinc-200">
+          <span className="h-1.5 w-3 rounded-full bg-zinc-400" />
+          Programada
         </span>
-        <span className="flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-rose-400" />
-          Faltó (día pasado)
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/35 bg-rose-500/15 px-2.5 py-0.5 text-[11px] font-medium text-rose-300">
+          <span className="h-1.5 w-3 rounded-full bg-rose-400" />
+          Faltó
         </span>
-        <span className="flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-cyan-400" />
-          Cita agendada
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-500/35 bg-cyan-500/15 px-2.5 py-0.5 text-[11px] font-medium text-cyan-300">
+          <span className="h-1.5 w-3 rounded-full bg-cyan-400" />
+          Cita
         </span>
-        <span className="flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
-          Vencimiento de plan
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/35 bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-medium text-amber-300">
+          <span className="h-1.5 w-3 rounded-full bg-amber-400" />
+          Vencimiento
         </span>
       </div>
 
@@ -331,9 +332,13 @@ export default function CoachCalendarPage() {
                   key={iso}
                   type="button"
                   onClick={() => setSelectedDate(iso)}
-                  className={`flex min-h-[48px] flex-col items-start justify-between rounded-xl border p-1.5 text-left transition sm:min-h-[64px] sm:p-2 ${
+                  className={`flex flex-col items-start justify-between rounded-xl border p-1.5 text-left transition sm:p-2 ${
+                    viewMode === "week"
+                      ? "min-h-[84px] sm:min-h-[104px]"
+                      : "min-h-[60px] sm:min-h-[82px]"
+                  } ${
                     isSelected
-                      ? "border-cyan-400 bg-emerald-500/15"
+                      ? "border-emerald-400 bg-emerald-500/15"
                       : isToday
                       ? "border-emerald-500/50 bg-[#0e0f12]"
                       : "border-white/[0.08] bg-[#060607] hover:border-white/15"
@@ -347,21 +352,41 @@ export default function CoachCalendarPage() {
                     {dayObj.getDate()}
                   </span>
 
-                  <div className="flex flex-wrap gap-1">
+                  <div className="mt-1 flex w-full flex-col gap-1">
                     {completedCnt > 0 && (
-                      <span className="h-2 w-2 rounded-full bg-emerald-400" />
+                      <span className="flex h-1.5 w-full items-center justify-center rounded-full bg-emerald-400 sm:h-auto sm:justify-start sm:border sm:border-emerald-500/40 sm:bg-emerald-500/15 sm:px-1.5 sm:py-0.5 sm:text-[10px] sm:font-semibold sm:text-emerald-300">
+                        <span className="hidden truncate sm:inline">
+                          Cumplió · {completedCnt}
+                        </span>
+                      </span>
                     )}
                     {scheduledCnt > 0 && (
-                      <span className="h-2 w-2 rounded-full bg-zinc-400" />
+                      <span className="flex h-1.5 w-full items-center justify-center rounded-full bg-zinc-400 sm:h-auto sm:justify-start sm:border sm:border-zinc-500/35 sm:bg-zinc-500/15 sm:px-1.5 sm:py-0.5 sm:text-[10px] sm:font-semibold sm:text-zinc-200">
+                        <span className="hidden truncate sm:inline">
+                          Prog · {scheduledCnt}
+                        </span>
+                      </span>
                     )}
                     {missedCnt > 0 && (
-                      <span className="h-2 w-2 rounded-full bg-rose-400" />
+                      <span className="flex h-1.5 w-full items-center justify-center rounded-full bg-rose-400 sm:h-auto sm:justify-start sm:border sm:border-rose-500/40 sm:bg-rose-500/15 sm:px-1.5 sm:py-0.5 sm:text-[10px] sm:font-semibold sm:text-rose-300">
+                        <span className="hidden truncate sm:inline">
+                          Faltó · {missedCnt}
+                        </span>
+                      </span>
                     )}
                     {dayApts.length > 0 && (
-                      <span className="h-2 w-2 rounded-full bg-cyan-400" />
+                      <span className="flex h-1.5 w-full items-center justify-center rounded-full bg-cyan-400 sm:h-auto sm:justify-start sm:border sm:border-cyan-500/40 sm:bg-cyan-500/15 sm:px-1.5 sm:py-0.5 sm:text-[10px] sm:font-semibold sm:text-cyan-300">
+                        <span className="hidden truncate sm:inline">
+                          Cita · {dayApts.length}
+                        </span>
+                      </span>
                     )}
                     {expiring.length > 0 && (
-                      <span className="h-2 w-2 rounded-full bg-amber-400" />
+                      <span className="flex h-1.5 w-full items-center justify-center rounded-full bg-amber-400 sm:h-auto sm:justify-start sm:border sm:border-amber-500/40 sm:bg-amber-500/15 sm:px-1.5 sm:py-0.5 sm:text-[10px] sm:font-semibold sm:text-amber-300">
+                        <span className="hidden truncate sm:inline">
+                          Vence · {expiring.length}
+                        </span>
+                      </span>
                     )}
                   </div>
                 </button>
@@ -485,6 +510,24 @@ export default function CoachCalendarPage() {
           </div>
         </aside>
       </div>
+
+      <StepGuideCard
+        heading="Cómo leer tu calendario"
+        steps={[
+          {
+            title: "Identifica las cápsulas",
+            description: "Verde: cumplió, Gris: programada, Rojo: faltó, Azul: cita, Ámbar: corte.",
+          },
+          {
+            title: "Toca cualquier día",
+            description: "El panel Detalle del Día se sincroniza al instante con alumnos y citas.",
+          },
+          {
+            title: "Filtra por alumno",
+            description: "Usa el selector superior para revisar el historial individual.",
+          },
+        ]}
+      />
     </div>
   );
 }

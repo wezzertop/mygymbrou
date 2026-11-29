@@ -27,6 +27,7 @@ export function CoachVerificationGraceBanner({
   }
 
   const isOnProfilePage = pathname.startsWith("/coach/profile");
+  const isDashboardHome = pathname === "/coach";
 
   // Si venció el plazo de 15 días sin enviar verificación, bloqueamos operación excepto en /coach/profile
   if (!isDemoMode && grace.state === "expired_locked" && !isOnProfilePage) {
@@ -61,7 +62,7 @@ export function CoachVerificationGraceBanner({
 
   return (
     <>
-      {grace.state === "grace_active" && (
+      {isDashboardHome && grace.state === "grace_active" && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
           <div className="flex items-start gap-2">
             <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
@@ -71,18 +72,16 @@ export function CoachVerificationGraceBanner({
               15 para subir tu ID oficial y foto de rostro y mantener tu panel activo.
             </span>
           </div>
-          {!isOnProfilePage && (
-            <Link
-              href="/coach/profile?tab=verificacion"
-              className="shrink-0 rounded-full bg-emerald-500 px-3.5 py-1.5 text-[11px] font-bold text-[#0a0a0a] transition hover:bg-emerald-400"
-            >
-              Verificar ahora →
-            </Link>
-          )}
+          <Link
+            href="/coach/profile?tab=verificacion"
+            className="inline-flex h-8 shrink-0 items-center rounded-xl bg-emerald-500 px-3.5 text-[11px] font-bold text-[#0a0a0a] transition hover:bg-emerald-400"
+          >
+            Verificar ahora →
+          </Link>
         </div>
       )}
 
-      {grace.state === "pending_review" && !isOnProfilePage && (
+      {isDashboardHome && grace.state === "pending_review" && (
         <div className="mb-4 flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2.5 text-xs text-zinc-300">
           <Clock className="h-4 w-4 shrink-0 text-emerald-400" />
           <span>

@@ -4,6 +4,8 @@ export { Tooltip } from "./Tooltip";
 export type { TooltipProps } from "./Tooltip";
 export { ResponsiveModal } from "./ResponsiveModal";
 export type { ResponsiveModalProps } from "./ResponsiveModal";
+export { StepGuideCard } from "./StepGuideCard";
+export type { StepGuideCardProps, StepGuideItem } from "./StepGuideCard";
 export {
   UI_TEXT,
   UI_INPUT,

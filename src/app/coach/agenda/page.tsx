@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
 import { getPlanCapabilities } from "@/lib/saas-plans";
+import { Button, StepGuideCard, UI_INPUT } from "@/components/ui";
 
 function CoachAgendaContent() {
   const searchParams = useSearchParams();
@@ -59,16 +60,15 @@ function CoachAgendaContent() {
   );
   const [notes, setNotes] = useState("");
   const [toast, setToast] = useState<string | null>(null);
+  const [showLimitAlert, setShowLimitAlert] = useState(false);
 
   const handleSchedule = (e: React.FormEvent) => {
     e.preventDefault();
     if (appointmentLimitReached) {
-      setToast(
-        "Alcanzaste el límite de citas activas de tu plan. Mejora a Coach Pro para desbloquear todas las funciones sin límites."
-      );
-      setTimeout(() => setToast(null), 4000);
+      setShowLimitAlert(true);
       return;
     }
+    setShowLimitAlert(false);
     const st = activeStudents.find((s) => s.student_id === studentId);
     if (!st || !st.student_id) return;
 
@@ -120,26 +120,25 @@ function CoachAgendaContent() {
         {/* New Appointment Form */}
         <form
           onSubmit={handleSchedule}
-          className="min-w-0 space-y-3.5 rounded-xl border border-white/[0.08] bg-[#0e0f12] p-4 sm:space-y-4 sm:p-5 lg:col-span-5"
+          className="min-w-0 space-y-4 rounded-2xl border border-white/[0.08] bg-[#0e0f12] p-4 sm:p-5 lg:col-span-5"
         >
-          <h2 className="flex items-center gap-2 text-base font-bold text-white">
+          <h2 className="flex items-center gap-2 text-base font-semibold text-white">
             <CalendarPlus className="h-4 w-4 text-emerald-400" />
             Nueva cita
           </h2>
 
-          {appointmentLimitReached && (
+          {showLimitAlert && appointmentLimitReached && (
             <div className="space-y-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs text-amber-200">
               <p className="flex items-center gap-1.5 font-semibold text-amber-300">
-                <Lock className="h-3.5 w-3.5" />
-                Límite del plan Inicio / Free ({scheduledCount}/
-                {capabilities.maxActiveAppointments} citas activas)
+                <Lock className="h-3.5 w-3.5 shrink-0" />
+                Límite alcanzado ({scheduledCount}/{capabilities.maxActiveAppointments} citas activas)
               </p>
-              <p className="text-amber-200/80">
-                Mejora a <strong>Coach Pro ($599 MXN/mes)</strong> para desbloquear plantillas ilimitadas, cero anuncios y reportes PDF con tu marca.
+              <p className="text-amber-200/85">
+                Mejora a <strong>Coach Pro ($599 MXN/mes)</strong> para agendar citas ilimitadas.
               </p>
               <Link
                 href="/coach/plans?tab=saas&reason=appointments"
-                className="inline-flex h-8 items-center rounded-full bg-emerald-500 px-3.5 text-[11px] font-bold text-[#0a0a0a] hover:bg-emerald-400"
+                className="inline-flex h-8 items-center rounded-xl bg-emerald-500 px-3 text-xs font-bold text-[#0a0a0a] hover:bg-emerald-400"
               >
                 Subir a Coach Pro →
               </Link>
@@ -147,13 +146,13 @@ function CoachAgendaContent() {
           )}
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-zinc-300">
+            <label className="mb-1.5 block text-xs font-medium text-zinc-300">
               Alumno
             </label>
             <select
               value={studentId}
               onChange={(e) => setStudentId(e.target.value)}
-              className="w-full rounded-xl border border-white/15 bg-[#060607] px-3 py-2.5 text-sm text-white"
+              className={UI_INPUT.select}
             >
               {activeStudents.map((s) => (
                 <option key={s.id} value={s.student_id || ""}>
@@ -164,7 +163,7 @@ function CoachAgendaContent() {
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-zinc-300">
+            <label className="mb-1.5 block text-xs font-medium text-zinc-300">
               Motivo *
             </label>
             <input
@@ -173,12 +172,12 @@ function CoachAgendaContent() {
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Ej. Toma de medidas"
-              className="w-full rounded-xl border border-white/15 bg-[#060607] px-3 py-2.5 text-sm text-white"
+              className={UI_INPUT.base}
             />
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-zinc-300">
+            <label className="mb-1.5 block text-xs font-medium text-zinc-300">
               Fecha y hora *
             </label>
             <input
@@ -186,12 +185,12 @@ function CoachAgendaContent() {
               required
               value={dateTime}
               onChange={(e) => setDateTime(e.target.value)}
-              className="w-full rounded-xl border border-white/15 bg-[#060607] px-3 py-2.5 text-sm text-white"
+              className={UI_INPUT.base}
             />
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-zinc-300">
+            <label className="mb-1.5 block text-xs font-medium text-zinc-300">
               Ubicación o enlace *
             </label>
             <input
@@ -200,32 +199,34 @@ function CoachAgendaContent() {
               value={location}
               onChange={(e) => setLocation(e.target.value)}
               placeholder="Consultorio o enlace de Meet / Zoom"
-              className="w-full rounded-xl border border-white/15 bg-[#060607] px-3 py-2.5 text-sm text-white"
+              className={UI_INPUT.base}
             />
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-zinc-300">
+            <label className="mb-1.5 block text-xs font-medium text-zinc-300">
               Notas previas
             </label>
             <textarea
-              rows={2}
+              rows={3}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Ej. Ropa ligera y 2h de ayuno."
-              className="w-full rounded-xl border border-white/15 bg-[#060607] p-3 text-xs text-white"
+              className={UI_INPUT.textarea}
             />
           </div>
 
-          <button
+          <Button
             type="submit"
+            variant="primary"
+            size="lg"
+            fullWidth
             disabled={activeStudents.length === 0}
-            className="min-h-[42px] w-full rounded-xl bg-white py-3 text-xs font-bold text-zinc-950 transition hover:bg-zinc-200 active:scale-[0.98] disabled:opacity-40"
           >
             {activeStudents.length === 0
               ? "Activa un alumno primero"
               : "Agendar cita"}
-          </button>
+          </Button>
         </form>
 
         {/* Appointments List */}
@@ -309,6 +310,23 @@ function CoachAgendaContent() {
           ))}
         </div>
       </div>
+      <StepGuideCard
+        heading="Agenda en 3 pasos"
+        steps={[
+          {
+            title: "Elige alumno y horario",
+            description: "Selecciona fecha, hora y si será presencial o por videollamada.",
+          },
+          {
+            title: "Notificación automática",
+            description: "El alumno recibe el recordatorio y aparece en su calendario.",
+          },
+          {
+            title: "Cierra o reprograma",
+            description: "Marca la cita como completada al terminar la sesión.",
+          },
+        ]}
+      />
     </div>
   );
 }

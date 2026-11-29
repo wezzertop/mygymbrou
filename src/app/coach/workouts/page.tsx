@@ -160,6 +160,7 @@ export default function CoachWorkoutsPage() {
   const [viewTab, setViewTab] = useState<"catalog" | "templates">("catalog");
   const [builderModalOpen, setBuilderModalOpen] = useState(false);
   const [saveAsTemplate, setSaveAsTemplate] = useState(false);
+  const [showTemplateUpgradeAlert, setShowTemplateUpgradeAlert] = useState(false);
   const [quickAssignTemplateId, setQuickAssignTemplateId] = useState<string | null>(
     null
   );
@@ -611,12 +612,16 @@ export default function CoachWorkoutsPage() {
         <button
           type="button"
           onClick={() => {
-            if (!capabilities.canUseReusableTemplates) return;
+            if (!capabilities.canUseReusableTemplates) {
+              setShowTemplateUpgradeAlert(true);
+              return;
+            }
+            setShowTemplateUpgradeAlert(false);
             setSaveAsTemplate(true);
           }}
           className={`inline-flex min-h-[38px] items-center justify-center gap-1 rounded-lg text-xs font-semibold transition ${
             !capabilities.canUseReusableTemplates
-              ? "cursor-not-allowed text-zinc-600"
+              ? "text-zinc-500 hover:text-zinc-300"
               : saveAsTemplate
               ? "bg-emerald-500 text-zinc-950"
               : "text-zinc-400 hover:text-white"
@@ -629,18 +634,18 @@ export default function CoachWorkoutsPage() {
         </button>
       </div>
 
-      {!capabilities.canUseReusableTemplates && (
-        <div className="flex flex-col gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3.5 py-2.5 text-[11px] text-amber-200 sm:flex-row sm:items-center sm:justify-between">
+      {showTemplateUpgradeAlert && !capabilities.canUseReusableTemplates && (
+        <div className="flex flex-col gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-200 sm:flex-row sm:items-center sm:justify-between">
           <span>
-            <strong className="text-amber-300">Función Coach Pro:</strong> desbloquea
-            plantillas reutilizables ilimitadas, cero anuncios y reportes PDF con tu marca en{" "}
+            <strong className="text-amber-300">Función Coach Pro:</strong> las
+            plantillas reutilizables ilimitadas están disponibles en{" "}
             <strong className="text-white">Coach Pro ($599 MXN/mes)</strong>.
           </span>
           <Link
             href="/coach/plans?tab=saas&reason=workouts"
-            className="w-fit shrink-0 rounded-full bg-emerald-500 px-3 py-1 font-bold text-[#0a0a0a] hover:bg-emerald-400"
+            className="inline-flex h-8 w-fit shrink-0 items-center rounded-xl bg-emerald-500 px-3 text-xs font-bold text-[#0a0a0a] hover:bg-emerald-400"
           >
-            Subir plan →
+            Ver plan →
           </Link>
         </div>
       )}

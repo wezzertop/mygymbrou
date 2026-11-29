@@ -24,6 +24,7 @@ import { CoachCertificationsManager } from "@/components/CoachCertificationsMana
 import { ReportIssueButton } from "@/components/ReportIssueButton";
 import { GymCatalogSelector } from "@/components/GymCatalogSelector";
 import { CoachSpecialtySelector } from "@/components/CoachSpecialtySelector";
+import { StepGuideCard } from "@/components/ui";
 
 type CoachProfileTab = "perfil" | "diplomas" | "verificacion" | "cuenta";
 
@@ -370,10 +371,10 @@ export default function CoachProfilePage() {
             <button
               type="button"
               onClick={() => resetOnboarding("coach")}
-              className="inline-flex h-11 items-center gap-2 rounded-full border border-white/15 bg-white/[0.04] px-5 text-xs font-medium text-white transition hover:bg-white/[0.08]"
+              className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] px-4 text-xs font-medium text-white transition hover:bg-white/[0.08]"
             >
               <HelpCircle className="h-4 w-4 text-emerald-400" />
-              Ver Tutorial Guiado
+              Tutorial Guiado
             </button>
             <ReportIssueButton defaultReportedRole="student" />
             {isDemoMode && (
@@ -384,7 +385,7 @@ export default function CoachProfilePage() {
                   setSaved(true);
                   setTimeout(() => setSaved(false), 2500);
                 }}
-                className="inline-flex h-11 items-center gap-2 rounded-full border border-white/15 bg-white/[0.04] px-5 text-xs font-medium text-zinc-300 transition hover:text-white"
+                className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] px-4 text-xs font-medium text-zinc-300 transition hover:text-white"
               >
                 <RotateCcw className="h-4 w-4" />
                 Restaurar Demo
@@ -394,7 +395,7 @@ export default function CoachProfilePage() {
               type="button"
               onClick={handleSignOut}
               disabled={signingOut}
-              className="inline-flex h-11 items-center gap-2 rounded-full border border-rose-500/30 bg-rose-500/10 px-5 text-xs font-medium text-rose-300 transition hover:bg-rose-500/20 disabled:opacity-50"
+              className="inline-flex h-10 items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 text-xs font-medium text-rose-300 transition hover:bg-rose-500/20 disabled:opacity-50"
             >
               <LogOut className="h-4 w-4" />
               {signingOut ? "Cerrando sesión..." : "Cerrar Sesión"}
@@ -402,6 +403,24 @@ export default function CoachProfilePage() {
           </div>
         </div>
       )}
+
+      <StepGuideCard
+        heading="Destaca en el directorio en 3 pasos"
+        steps={[
+          {
+            title: "Completa tu perfil público",
+            description: "Agrega tu especialidad, gimnasio y biografía profesional.",
+          },
+          {
+            title: "Sube tus diplomas",
+            description: "Tus certificaciones verificables generan más confianza en nuevos alumnos.",
+          },
+          {
+            title: "Verifica tu identidad",
+            description: "Sube tu ID oficial y selfie para obtener la insignia de Coach verificado.",
+          },
+        ]}
+      />
     </div>
   );
 }

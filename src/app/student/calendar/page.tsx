@@ -214,24 +214,24 @@ export default function StudentCalendarPage() {
         </div>
       </div>
 
-      {/* Legend */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-3 text-[11px] text-zinc-300">
-          <span className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
-            Rutina completada
+      {/* Legend — Styled Capsules */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex flex-wrap gap-1.5">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300">
+            <span className="h-1.5 w-3 rounded-full bg-emerald-400" />
+            Cumplida
           </span>
-          <span className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-slate-400" />
-            Día de entreno asignado
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-zinc-500/35 bg-zinc-500/15 px-2.5 py-0.5 text-[11px] font-medium text-zinc-200">
+            <span className="h-1.5 w-3 rounded-full bg-zinc-400" />
+            Entreno
           </span>
-          <span className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-cyan-400" />
-            Cita con Coach
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-500/35 bg-cyan-500/15 px-2.5 py-0.5 text-[11px] font-medium text-cyan-300">
+            <span className="h-1.5 w-3 rounded-full bg-cyan-400" />
+            Cita
           </span>
-          <span className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
-            Corte de Plan
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/35 bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-medium text-amber-300">
+            <span className="h-1.5 w-3 rounded-full bg-amber-400" />
+            Corte
           </span>
         </div>
 
@@ -308,7 +308,11 @@ export default function StudentCalendarPage() {
                 key={iso}
                 type="button"
                 onClick={() => setSelectedDate(iso)}
-                className={`flex min-h-[48px] flex-col items-start justify-between rounded-xl border p-1 text-left transition sm:min-h-[58px] sm:p-2 ${
+                className={`flex flex-col items-start justify-between rounded-xl border p-1.5 text-left transition sm:p-2 ${
+                  viewMode === "week"
+                    ? "min-h-[82px] sm:min-h-[96px]"
+                    : "min-h-[58px] sm:min-h-[78px]"
+                } ${
                   isSelected
                     ? "border-emerald-400 bg-emerald-500/15"
                     : isToday
@@ -324,20 +328,30 @@ export default function StudentCalendarPage() {
                   >
                     {dayObj.getDate()}
                   </span>
-                  {info.completedLog && (
-                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
-                  )}
                 </div>
 
-                <div className="flex flex-wrap gap-1">
+                <div className="mt-1 flex w-full flex-col gap-1">
+                  {info.completedLog && (
+                    <span className="flex h-1.5 w-full items-center justify-center rounded-full bg-emerald-400 sm:h-auto sm:justify-start sm:border sm:border-emerald-500/40 sm:bg-emerald-500/15 sm:px-1.5 sm:py-0.5 sm:text-[10px] sm:font-semibold sm:text-emerald-300">
+                      <span className="hidden truncate sm:inline">Cumplida</span>
+                    </span>
+                  )}
                   {info.assignedDay && !info.completedLog && (
-                    <span className="h-2 w-2 rounded-full bg-slate-400" />
+                    <span className="flex h-1.5 w-full items-center justify-center rounded-full bg-zinc-400 sm:h-auto sm:justify-start sm:border sm:border-zinc-500/35 sm:bg-zinc-500/15 sm:px-1.5 sm:py-0.5 sm:text-[10px] sm:font-semibold sm:text-zinc-200">
+                      <span className="hidden truncate sm:inline">Entreno</span>
+                    </span>
                   )}
                   {info.dayApts.length > 0 && (
-                    <span className="h-2 w-2 rounded-full bg-cyan-400" />
+                    <span className="flex h-1.5 w-full items-center justify-center rounded-full bg-cyan-400 sm:h-auto sm:justify-start sm:border sm:border-cyan-500/40 sm:bg-cyan-500/15 sm:px-1.5 sm:py-0.5 sm:text-[10px] sm:font-semibold sm:text-cyan-300">
+                      <span className="hidden truncate sm:inline">
+                        Cita{info.dayApts.length > 1 ? ` · ${info.dayApts.length}` : ""}
+                      </span>
+                    </span>
                   )}
                   {info.isExpirationDay && (
-                    <span className="h-2 w-2 rounded-full bg-amber-400" />
+                    <span className="flex h-1.5 w-full items-center justify-center rounded-full bg-amber-400 sm:h-auto sm:justify-start sm:border sm:border-amber-500/40 sm:bg-amber-500/15 sm:px-1.5 sm:py-0.5 sm:text-[10px] sm:font-semibold sm:text-amber-300">
+                      <span className="hidden truncate sm:inline">Corte</span>
+                    </span>
                   )}
                 </div>
               </button>
