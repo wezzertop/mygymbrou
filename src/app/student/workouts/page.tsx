@@ -15,6 +15,7 @@ import {
   MessageCircle,
   Pause,
   Play,
+  Plus,
   RotateCcw,
   Timer,
   Trophy,
@@ -22,6 +23,9 @@ import {
 import { useApp } from "@/context/AppContext";
 import { NonIntrusiveAdBanner } from "@/components/NonIntrusiveAdBanner";
 import { ExerciseVisualDemo } from "@/components/ExerciseVisualDemo";
+import { StudentPersonalPlanBuilderModal } from "@/components/StudentPersonalPlanBuilderModal";
+import { loadLiveExerciseCatalog } from "@/lib/live-exercise-catalog";
+import { ExerciseLibraryItem } from "@/types/database";
 import {
   buildFriendlyShareSummary,
   buildWhatsAppShareUrl,
@@ -44,18 +48,53 @@ function StudentWorkoutsContent() {
     exerciseLibrary,
     workoutLogs,
     completedExercises,
+    exerciseLoads,
     toggleExerciseComplete,
+    setExerciseLoad,
     logWorkoutCompleted,
+    addWorkoutPlan,
   } = useApp();
 
   const [exportingPdf, setExportingPdf] = useState(false);
+  const [planBuilderOpen, setPlanBuilderOpen] = useState(false);
+  const [liveCatalog, setLiveCatalog] = useState<ExerciseLibraryItem[]>([]);
+  const [planSource, setPlanSource] = useState<"coach" | "personal">("coach");
 
-  const relation = students.find((s) => s.student_id === studentProfile.id);
+  useEffect(() => {
+    let active = true;
+    loadLiveExerciseCatalog().then((list) => {
+      if (active && list.length > 0) setLiveCatalog(list);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const mergedLibrary =
+    liveCatalog.length > 0 ? [...exerciseLibrary, ...liveCatalog] : exerciseLibrary;
+
+  const relation = students.find(
+    (s) => s.student_id === studentProfile.id && s.invite_status === "active"
+  ) || students.find((s) => s.student_id === studentProfile.id);
   const activePlan = subscriptionPlans.find((p) => p.id === relation?.plan_id);
 
-  const activeWorkout = workouts.find(
-    (w) => w.student_id === studentProfile.id && w.is_active
+  const coachAssignedWorkout = workouts.find(
+    (w) =>
+      w.student_id === studentProfile.id &&
+      w.is_active &&
+      w.coach_id !== studentProfile.id
   );
+  const personalWorkout = workouts.find(
+    (w) =>
+      w.student_id === studentProfile.id &&
+      w.is_active &&
+      w.coach_id === studentProfile.id
+  );
+
+  const activeWorkout =
+    planSource === "personal" && personalWorkout
+      ? personalWorkout
+      : coachAssignedWorkout || personalWorkout;
 
   const [selectedDayIdx, setSelectedDayIdx] = useState(
     isNaN(initialDay) ? 0 : initialDay
@@ -64,6 +103,50 @@ function StudentWorkoutsContent() {
     Record<string, boolean>
   >({});
   const [completedToast, setCompletedToast] = useState(false);
+
+  // Per-set daily tracker (persisted in localStorage by date)
+  const nowLocalInit = new Date();
+  const todayIsoInit = `${nowLocalInit.getFullYear()}-${String(
+    nowLocalInit.getMonth() + 1
+  ).padStart(2, "0")}-${String(nowLocalInit.getDate()).padStart(2, "0")}`;
+  const setsStorageKey = `migymbrou_sets_${studentProfile.id}_${todayIsoInit}`;
+  const [completedSetsMap, setCompletedSetsMap] = useState<
+    Record<string, number[]>
+  >({});
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(setsStorageKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") {
+          setCompletedSetsMap(parsed);
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [setsStorageKey]);
+
+  const toggleSetPill = (exId: string, setNum: number, totalSets: number) => {
+    setCompletedSetsMap((prev) => {
+      const current = prev[exId] || [];
+      const next = current.includes(setNum)
+        ? current.filter((n) => n !== setNum)
+        : [...current, setNum].sort((a, b) => a - b);
+      const updated = { ...prev, [exId]: next };
+      try {
+        window.localStorage.setItem(setsStorageKey, JSON.stringify(updated));
+      } catch {
+        // ignore
+      }
+      // Si completó todas las series y no estaba marcado el ejercicio, marcarlo automáticamente
+      if (next.length >= totalSets && !completedExercises[exId]) {
+        toggleExerciseComplete(exId);
+      }
+      return updated;
+    });
+  };
 
   // Integrated Rest Timer
   const [selectedPreset, setSelectedPreset] = useState(90);
@@ -128,13 +211,49 @@ function StudentWorkoutsContent() {
 
   if (!activeWorkout || !activeWorkout.days || activeWorkout.days.length === 0) {
     return (
-      <div className="rounded-xl border border-white/[0.08] bg-[#0e0f12] p-8 text-center">
-        <p className="text-base font-bold text-white">
-          Aún no tienes una rutina asignada
-        </p>
-        <p className="mt-1 text-xs text-zinc-400">
-          Tu coach publicará tu plan de entrenamiento pronto.
-        </p>
+      <div className="space-y-4">
+        <div className="rounded-xl border border-white/[0.08] bg-[#0e0f12] p-8 text-center">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-400">
+            <Dumbbell className="h-6 w-6" />
+          </div>
+          <p className="mt-3 text-base font-bold text-white">
+            Aún no tienes una rutina activa
+          </p>
+          <p className="mx-auto mt-1 max-w-md text-xs text-zinc-400">
+            Puedes armar tu propio plan de entrenamiento visual con imágenes reales o esperar a que tu coach publique tu rutina.
+          </p>
+          <div className="mt-5 flex flex-wrap justify-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setPlanBuilderOpen(true)}
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-emerald-500 px-5 text-xs font-extrabold text-zinc-950 transition hover:bg-emerald-400"
+            >
+              <Plus className="h-4 w-4" />
+              Armar mi plan visual ahora
+            </button>
+            {!relation && (
+              <Link
+                href="/student/coaches"
+                className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.04] px-4 text-xs font-semibold text-white transition hover:border-white/30"
+              >
+                Explorar Coaches
+              </Link>
+            )}
+          </div>
+        </div>
+
+        <StudentPersonalPlanBuilderModal
+          open={planBuilderOpen}
+          onClose={() => setPlanBuilderOpen(false)}
+          studentId={studentProfile.id}
+          gender={studentProfile.gender || "female"}
+          fallbackLibrary={mergedLibrary}
+          onSavePlan={(plan) => {
+            addWorkoutPlan(plan);
+            setPlanSource("personal");
+            setSelectedDayIdx(0);
+          }}
+        />
       </div>
     );
   }
@@ -210,7 +329,7 @@ function StudentWorkoutsContent() {
       diet: activeDiet,
       assessments: myAssessments,
       appointments: myAppointments,
-      exerciseLibrary,
+      exerciseLibrary: mergedLibrary,
     };
   };
 
@@ -238,7 +357,9 @@ function StudentWorkoutsContent() {
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
         <div>
           <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-400">
-            Rutina Guiada con Animación Visual
+            {activeWorkout.coach_id === studentProfile.id
+              ? "Mi Plan Personal Visual"
+              : "Rutina Guiada con Animación Visual"}
           </span>
           <h1 className="text-2xl font-extrabold text-white">
             {activeWorkout.title}
@@ -253,6 +374,14 @@ function StudentWorkoutsContent() {
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
+            onClick={() => setPlanBuilderOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-[#0e0f12] px-3.5 py-2 text-xs font-bold text-white transition hover:border-emerald-500/40 hover:text-emerald-300"
+          >
+            <Plus className="h-3.5 w-3.5 text-emerald-400" />
+            Armar mi plan
+          </button>
+          <button
+            type="button"
             disabled={exportingPdf}
             onClick={handleDownloadWorkoutPdf}
             className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-xs font-bold text-zinc-950 transition hover:bg-zinc-200 disabled:opacity-60"
@@ -260,7 +389,7 @@ function StudentWorkoutsContent() {
             <FileDown className="h-3.5 w-3.5" />
             {exportingPdf
               ? "Generando PDF..."
-              : "Descargar / Imprimir PDF con Imágenes"}
+              : "PDF con Imágenes"}
           </button>
           <button
             type="button"
@@ -268,10 +397,44 @@ function StudentWorkoutsContent() {
             className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3.5 py-2 text-xs font-bold text-emerald-300 transition hover:bg-emerald-500/25"
           >
             <MessageCircle className="h-3.5 w-3.5" />
-            Enviar Rutina por WhatsApp
+            WhatsApp
           </button>
         </div>
       </div>
+
+      {/* Selector entre Rutina del Coach y Plan Personal si ambos existen */}
+      {coachAssignedWorkout && personalWorkout && (
+        <div className="inline-flex rounded-xl border border-white/10 bg-[#0e0f12] p-1 text-xs font-semibold">
+          <button
+            type="button"
+            onClick={() => {
+              setPlanSource("coach");
+              setSelectedDayIdx(0);
+            }}
+            className={`rounded-lg px-3 py-1.5 transition ${
+              activeWorkout.id === coachAssignedWorkout.id
+                ? "bg-emerald-500 text-zinc-950"
+                : "text-zinc-400 hover:text-white"
+            }`}
+          >
+            Rutina de mi Coach
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setPlanSource("personal");
+              setSelectedDayIdx(0);
+            }}
+            className={`rounded-lg px-3 py-1.5 transition ${
+              activeWorkout.id === personalWorkout.id
+                ? "bg-emerald-500 text-zinc-950"
+                : "text-zinc-400 hover:text-white"
+            }`}
+          >
+            Mi Plan Personal
+          </button>
+        </div>
+      )}
 
       {/* Day Selector */}
       <div className="no-scrollbar flex max-w-full gap-2 overflow-x-auto pb-1">
@@ -394,7 +557,9 @@ function StudentWorkoutsContent() {
         {currentDay.exercises.map((ex, index) => {
           const done = Boolean(completedExercises[ex.id]);
           const showInstr = Boolean(openInstructions[ex.id]);
-          const libMatch = exerciseLibrary.find(
+          const completedSets = completedSetsMap[ex.id] || [];
+          const totalSetsCount = Math.max(1, Math.min(12, Number(ex.sets) || 3));
+          const libMatch = mergedLibrary.find(
             (item) =>
               (ex.exercise_library_id && item.id === ex.exercise_library_id) ||
               item.name.toLowerCase() === ex.name.toLowerCase()
@@ -500,6 +665,52 @@ function StudentWorkoutsContent() {
                     </button>
                   </div>
 
+                  {/* Seguimiento interactivo del día: Series completadas + Peso usado */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.06] bg-[#060607] p-2.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                        Series:
+                      </span>
+                      {Array.from({ length: totalSetsCount }, (_, sIdx) => {
+                        const setNum = sIdx + 1;
+                        const setDone = completedSets.includes(setNum);
+                        return (
+                          <button
+                            key={setNum}
+                            type="button"
+                            onClick={() =>
+                              toggleSetPill(ex.id, setNum, totalSetsCount)
+                            }
+                            className={`flex h-7 min-w-7 items-center justify-center rounded-md px-1.5 text-[11px] font-bold transition active:scale-95 ${
+                              setDone
+                                ? "bg-emerald-500 text-zinc-950"
+                                : "border border-white/10 bg-[#0e0f12] text-zinc-400 hover:border-emerald-500/40 hover:text-white"
+                            }`}
+                          >
+                            S{setNum}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      <label
+                        htmlFor={`load-${ex.id}`}
+                        className="text-[10px] font-semibold text-zinc-400"
+                      >
+                        Peso:
+                      </label>
+                      <input
+                        id={`load-${ex.id}`}
+                        type="text"
+                        value={exerciseLoads[ex.id] || ""}
+                        onChange={(e) => setExerciseLoad(ex.id, e.target.value)}
+                        placeholder="Ej. 40 kg"
+                        className="w-24 rounded-lg border border-white/10 bg-[#0e0f12] px-2 py-1 text-xs font-semibold text-white placeholder:text-zinc-500 outline-none focus:border-emerald-500/60"
+                      />
+                    </div>
+                  </div>
+
                   {ex.coach_notes && (
                     <p className="rounded-xl bg-[#060607] p-2.5 text-xs text-zinc-300">
                       <span className="font-semibold text-emerald-400">
@@ -563,6 +774,19 @@ function StudentWorkoutsContent() {
 
       {/* Discreet Post-Workout Ad Banner */}
       <NonIntrusiveAdBanner slot="post_workout" />
+
+      <StudentPersonalPlanBuilderModal
+        open={planBuilderOpen}
+        onClose={() => setPlanBuilderOpen(false)}
+        studentId={studentProfile.id}
+        gender={studentProfile.gender || "female"}
+        fallbackLibrary={mergedLibrary}
+        onSavePlan={(plan) => {
+          addWorkoutPlan(plan);
+          setPlanSource("personal");
+          setSelectedDayIdx(0);
+        }}
+      />
     </div>
   );
 }

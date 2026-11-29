@@ -155,10 +155,10 @@ export function LandingHeroAuthActions() {
         <ArrowRight className="h-4 w-4" />
       </Link>
       <Link
-        href="/auth?role=student"
+        href="/auth/register-student"
         className="inline-flex h-12 items-center justify-center whitespace-nowrap rounded-full border border-white/15 bg-white/[0.03] px-7 text-sm font-medium text-zinc-200 transition hover:border-white/30 hover:bg-white/[0.06] hover:text-white"
       >
-        Soy Alumno · Iniciar sesión
+        Soy Alumno · Registro gratis
       </Link>
     </div>
   );

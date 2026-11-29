@@ -4,6 +4,13 @@ import {
   ExerciseLibraryItem,
   MuscleGroup,
 } from "@/types/database";
+import {
+  buildInternalGymAliases,
+  filterAndRankExercises,
+  normalizeSearchText,
+} from "@/lib/exercise-search";
+
+export { filterAndRankExercises, normalizeSearchText };
 
 export interface FreeExerciseDbItem {
   id: string;
@@ -137,30 +144,105 @@ const NAME_REPLACEMENTS_ES: [RegExp, string][] = [
 ];
 
 /**
+ * Nombres limpios en español para los ejercicios más buscados en el gimnasio
+ * (sin saturar la tarjeta con cadenas de sinónimos; los sinónimos viven en search_aliases).
+ */
+const CLEAN_ES_NAMES_BY_ID: Record<string, string> = {
+  "Barbell_Bench_Press_-_Medium_Grip": "Press de Banca con Barra",
+  "Barbell_Incline_Bench_Press_-_Medium_Grip": "Press Inclinado con Barra",
+  Dumbbell_Bench_Press: "Press de Banca con Mancuernas",
+  Incline_Dumbbell_Press: "Press Inclinado con Mancuernas",
+  Decline_Dumbbell_Bench_Press: "Press Declinado con Mancuernas",
+  Dumbbell_Flyes: "Aperturas con Mancuernas",
+  Cable_Crossover: "Cruce de Poleas",
+  Butterfly: "Aperturas en Máquina (Pec Deck)",
+  "Wide-Grip_Lat_Pulldown": "Jalón al Pecho Agarre Abierto",
+  "Close-Grip_Front_Lat_Pulldown": "Jalón al Pecho Agarre Cerrado",
+  "V-Bar_Pulldown": "Jalón al Pecho con Triángulo",
+  Underhand_Cable_Pulldowns: "Jalón Supino en Polea",
+  "One-Arm_Dumbbell_Row": "Remo a Una Mano con Mancuerna",
+  "Bent_Over_Two-Dumbbell_Row": "Remo con Mancuernas",
+  Bent_Over_Barbell_Row: "Remo con Barra",
+  "Lying_T-Bar_Row": "Remo en Máquina T",
+  "Bent_Over_Two-Arm_Long_Bar_Row": "Remo en Barra T",
+  Seated_Cable_Rows: "Remo Sentado en Polea",
+  Pullups: "Dominadas",
+  "Chin-Up": "Dominadas Supinas",
+  "Seated_Bent-Over_Rear_Delt_Raise": "Elevación Posterior de Hombro",
+  Reverse_Flyes: "Elevación Posterior en Banco",
+  Reverse_Machine_Flyes: "Posterior de Hombro en Máquina",
+  Side_Lateral_Raise: "Elevación Lateral con Mancuernas",
+  Front_Dumbbell_Raise: "Elevación Frontal con Mancuernas",
+  Dumbbell_Shoulder_Press: "Press de Hombro con Mancuernas",
+  Arnold_Dumbbell_Press: "Press Arnold con Mancuernas",
+  Face_Pull: "Jalón a la Cara en Polea",
+  Preacher_Curl: "Curl en Banco Predicador",
+  "EZ-Bar_Curl": "Curl con Barra Z",
+  Dumbbell_Bicep_Curl: "Curl de Bíceps con Mancuernas",
+  Hammer_Curls: "Curl Martillo con Mancuernas",
+  Concentration_Curls: "Curl Concentrado",
+  Standing_Dumbbell_Triceps_Extension: "Extensión de Tríceps con Mancuerna a Dos Manos",
+  Seated_Triceps_Press: "Extensión de Tríceps Sentado sobre Cabeza",
+  "Triceps_Pushdown_-_Rope_Attachment": "Extensión de Tríceps en Polea con Cuerda",
+  "EZ-Bar_Skullcrusher": "Press Francés con Barra Z",
+  "Dips_-_Triceps_Version": "Fondos en Paralelas",
+  Tricep_Dumbbell_Kickback: "Patada de Tríceps con Mancuerna",
+  Barbell_Squat: "Sentadilla con Barra",
+  Split_Squat_with_Dumbbells: "Sentadilla Búlgara con Mancuernas",
+  Leg_Press: "Prensa de Pierna",
+  Leg_Extensions: "Extensión de Cuádriceps",
+  Lying_Leg_Curls: "Curl Femoral Acostado",
+  Seated_Leg_Curl: "Curl Femoral Sentado",
+  Romanian_Deadlift: "Peso Muerto Rumano",
+  Barbell_Deadlift: "Peso Muerto con Barra",
+  Barbell_Hip_Thrust: "Empuje de Cadera con Barra",
+  Dumbbell_Lunges: "Desplantes con Mancuernas",
+  Seated_Calf_Raise: "Elevación de Talón Sentado",
+  Standing_Calf_Raises: "Elevación de Talones de Pie",
+  Plank: "Plancha Abdominal",
+  Cable_Crunch: "Crunch Abdominal en Polea",
+  Hanging_Leg_Raise: "Elevación de Piernas Colgado",
+};
+
+/**
  * Ejercicios clave de gimnasio que aparecen primero en el catálogo (todos de Free Exercise DB)
  * para que al abrir el constructor el coach vea de inmediato los movimientos más usados.
  */
 const PRIORITY_IDS = new Set([
   "Barbell_Bench_Press_-_Medium_Grip",
+  "Dumbbell_Bench_Press",
   "Incline_Dumbbell_Press",
+  "Barbell_Incline_Bench_Press_-_Medium_Grip",
   "Barbell_Squat",
   "Barbell_Hip_Thrust",
   "Romanian_Deadlift",
   "Split_Squat_with_Dumbbells",
   "Wide-Grip_Lat_Pulldown",
+  "Close-Grip_Front_Lat_Pulldown",
+  "V-Bar_Pulldown",
+  "One-Arm_Dumbbell_Row",
+  "Lying_T-Bar_Row",
+  "Bent_Over_Two-Arm_Long_Bar_Row",
   "Bent_Over_Barbell_Row",
   "Seated_Cable_Rows",
   "Pullups",
   "Leg_Press",
   "Leg_Extensions",
   "Lying_Leg_Curls",
+  "Seated_Leg_Curl",
+  "Seated_Calf_Raise",
   "Standing_Calf_Raises",
   "Dumbbell_Shoulder_Press",
   "Side_Lateral_Raise",
+  "Seated_Bent-Over_Rear_Delt_Raise",
+  "Reverse_Flyes",
   "Face_Pull",
+  "Preacher_Curl",
   "Dumbbell_Bicep_Curl",
   "Hammer_Curls",
   "EZ-Bar_Curl",
+  "Standing_Dumbbell_Triceps_Extension",
+  "Seated_Triceps_Press",
   "Triceps_Pushdown_-_Rope_Attachment",
   "EZ-Bar_Skullcrusher",
   "Dips_-_Triceps_Version",
@@ -169,6 +251,7 @@ const PRIORITY_IDS = new Set([
   "Hanging_Leg_Raise",
   "Cable_Crossover",
   "Dumbbell_Flyes",
+  "Butterfly",
   "Barbell_Deadlift",
   "Dumbbell_Lunges",
 ]);
@@ -180,20 +263,18 @@ function cap(str: string) {
     .join(" ");
 }
 
-export function translateExerciseNameToSpanish(rawName: string): string {
+export function translateExerciseNameToSpanish(
+  rawName: string,
+  itemId?: string
+): string {
+  if (itemId && CLEAN_ES_NAMES_BY_ID[itemId]) {
+    return CLEAN_ES_NAMES_BY_ID[itemId];
+  }
   let out = rawName.trim();
   for (const [pattern, replacement] of NAME_REPLACEMENTS_ES) {
     out = out.replace(pattern, replacement);
   }
   return out.replace(/\s+/g, " ").trim();
-}
-
-export function normalizeSearchText(text: string): string {
-  return text
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .trim();
 }
 
 export function mapFreeDbMuscleGroup(
@@ -278,7 +359,7 @@ export function normalizeFreeExerciseDbItem(
     item.category || ""
   );
   const equipKey = (item.equipment || "body only").toLowerCase();
-  const translatedName = translateExerciseNameToSpanish(item.name);
+  const translatedName = translateExerciseNameToSpanish(item.name, item.id);
   const frames = buildFreeExerciseDbFrames(item.images);
   const primaryEs = (item.primaryMuscles || []).map(
     (m) => MUSCLE_ES[m.toLowerCase()] || cap(m)
@@ -287,18 +368,21 @@ export function normalizeFreeExerciseDbItem(
     .slice(0, 2)
     .map((m) => MUSCLE_ES[m.toLowerCase()] || cap(m));
 
+  const internalAliases = buildInternalGymAliases({
+    name: item.name,
+    translatedName,
+    id: item.id,
+    equipment: equipKey,
+    primaryMuscles: [...(item.primaryMuscles || []), ...primaryEs],
+    secondaryMuscles: [...(item.secondaryMuscles || []), ...secondaryEs],
+    category: item.category || "",
+  });
+
   return {
     id: `fedb-${item.id}`,
     coach_id: null,
     name: translatedName,
-    search_aliases: [
-      item.name.toLowerCase(),
-      item.id.toLowerCase().replace(/_/g, " "),
-      ...(item.primaryMuscles || []).map((m) => m.toLowerCase()),
-      ...(item.secondaryMuscles || []).map((m) => m.toLowerCase()),
-      equipKey,
-      (item.category || "").toLowerCase(),
-    ].filter(Boolean),
+    search_aliases: internalAliases,
     muscle_group: group,
     primary_muscles: primaryEs,
     secondary_muscles: secondaryEs,

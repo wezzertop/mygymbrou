@@ -4,6 +4,7 @@ import {
   createServerSupabaseClient,
 } from "@/lib/supabase/server";
 import { needsPasswordSetup } from "@/lib/auth-helpers";
+import { normalizeUsername } from "@/lib/username-utils";
 import type { InitialMeasurementsInput } from "@/types/database";
 
 const PROD_FALLBACK_URL = "https://migymbrou.com";
@@ -78,6 +79,8 @@ interface InviteClinicalRecordBody {
 interface InviteRequestBody {
   name?: string;
   email?: string;
+  username?: string;
+  studentId?: string;
   phone?: string;
   coachId?: string;
   token?: string;
@@ -94,13 +97,51 @@ interface InviteRequestBody {
 export async function POST(request: Request) {
   try {
     const body = (await request.json()) as InviteRequestBody;
-    const cleanName = body.name?.trim();
-    const cleanEmail = body.email?.trim().toLowerCase();
+    let cleanName = body.name?.trim() || "";
+    let cleanEmail = body.email?.trim().toLowerCase() || "";
+    const cleanUsername = body.username ? normalizeUsername(body.username) : "";
+    const requestedStudentId = body.studentId?.trim() || "";
     const cleanPhone = body.phone?.trim() || null;
+
+    const adminClient = createAdminSupabaseClient();
+
+    // Si el Coach buscó por @username o studentId, resolver el perfil registrado en BD
+    if (adminClient && (!cleanEmail || !cleanName) && (cleanUsername || requestedStudentId)) {
+      let lookupProfile: { id: string; email: string | null; full_name: string | null } | null = null;
+      if (requestedStudentId) {
+        const { data } = await adminClient
+          .from("profiles")
+          .select("id, email, full_name")
+          .eq("id", requestedStudentId)
+          .maybeSingle();
+        lookupProfile = data;
+      } else if (cleanUsername) {
+        const { data } = await adminClient
+          .from("profiles")
+          .select("id, email, full_name")
+          .ilike("username", cleanUsername)
+          .maybeSingle();
+        lookupProfile = data;
+      }
+
+      if (lookupProfile) {
+        if (!cleanEmail && lookupProfile.email) {
+          cleanEmail = lookupProfile.email.toLowerCase();
+        }
+        if (!cleanName && lookupProfile.full_name) {
+          cleanName = lookupProfile.full_name.trim();
+        }
+      } else if (!cleanEmail) {
+        return NextResponse.json(
+          { error: `No encontramos ningún alumno registrado con el usuario @${cleanUsername}.` },
+          { status: 404 }
+        );
+      }
+    }
 
     if (!cleanName || !cleanEmail) {
       return NextResponse.json(
-        { error: "Nombre completo y correo electrónico son obligatorios." },
+        { error: "Nombre completo y correo electrónico (o @usuario registrado) son obligatorios." },
         { status: 400 }
       );
     }
@@ -124,8 +165,6 @@ export async function POST(request: Request) {
     const callbackRedirect = `${appUrl}/auth/callback?next=${encodeURIComponent(
       activatePath
     )}`;
-
-    const adminClient = createAdminSupabaseClient();
 
     if (!adminClient) {
       // Modo Demo: devolvemos enlace listo para probar

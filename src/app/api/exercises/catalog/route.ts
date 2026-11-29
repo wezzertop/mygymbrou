@@ -3,8 +3,8 @@ import { ExerciseLibraryItem, MuscleGroup } from "@/types/database";
 import {
   FREE_EXERCISE_DB_JSON_URL,
   FreeExerciseDbItem,
+  filterAndRankExercises,
   normalizeFreeExerciseDbItem,
-  normalizeSearchText,
 } from "@/lib/live-exercise-catalog";
 
 async function fetchFreeExerciseDb(): Promise<ExerciseLibraryItem[]> {
@@ -25,34 +25,13 @@ async function fetchFreeExerciseDb(): Promise<ExerciseLibraryItem[]> {
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
-    const group = searchParams.get("group") as MuscleGroup | "Todos" | null;
-    const q = searchParams.get("q")?.trim();
+    const group = (searchParams.get("group") as MuscleGroup | "Todos" | null) || "Todos";
+    const q = searchParams.get("q")?.trim() || "";
     const limitParam = Number(searchParams.get("limit") || "0");
     const offsetParam = Math.max(0, Number(searchParams.get("offset") || "0"));
 
-    let exercises = await fetchFreeExerciseDb();
-
-    if (group && group !== "Todos") {
-      exercises = exercises.filter((e) => e.muscle_group === group);
-    }
-
-    if (q && q.length >= 2) {
-      const normalizedQuery = normalizeSearchText(q);
-      const tokens = normalizedQuery.split(/\s+/).filter(Boolean);
-      exercises = exercises.filter((ex) => {
-        const haystack = normalizeSearchText(
-          [
-            ex.name,
-            ex.muscle_group,
-            ex.equipment,
-            ...(ex.primary_muscles || []),
-            ...(ex.secondary_muscles || []),
-            ...(ex.search_aliases || []),
-          ].join(" ")
-        );
-        return tokens.every((token) => haystack.includes(token));
-      });
-    }
+    const allExercises = await fetchFreeExerciseDb();
+    const exercises = filterAndRankExercises(allExercises, q, group);
 
     const total = exercises.length;
     const sliced =

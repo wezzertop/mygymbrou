@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  AtSign,
   Camera,
   CheckCircle2,
   HelpCircle,
@@ -15,6 +16,7 @@ import {
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
 import { Gender } from "@/types/database";
+import { isValidUsername, normalizeUsername } from "@/lib/username-utils";
 import { IdentityVerificationCard } from "@/components/IdentityVerificationCard";
 import { VerifiedPersonBadge } from "@/components/VerificationBadge";
 import { ReportIssueButton } from "@/components/ReportIssueButton";
@@ -89,6 +91,8 @@ export default function StudentProfilePage() {
 
   // Profile fields
   const [fullName, setFullName] = useState(studentProfile.full_name);
+  const [username, setUsername] = useState(studentProfile.username || "");
+  const [usernameError, setUsernameError] = useState<string | null>(null);
   const [gender, setGender] = useState<Gender>(
     studentProfile.gender || "female"
   );
@@ -116,11 +120,13 @@ export default function StudentProfilePage() {
 
   React.useEffect(() => {
     if (studentProfile.full_name) setFullName(studentProfile.full_name);
+    if (studentProfile.username) setUsername(studentProfile.username);
     if (studentProfile.gender) setGender(studentProfile.gender);
     if (studentProfile.phone) setPhone(studentProfile.phone);
     if (studentProfile.avatar_url) setAvatarUrl(studentProfile.avatar_url);
   }, [
     studentProfile.full_name,
+    studentProfile.username,
     studentProfile.gender,
     studentProfile.phone,
     studentProfile.avatar_url,
@@ -158,10 +164,37 @@ export default function StudentProfilePage() {
     setTimeout(() => setSavedMsg(null), 3200);
   };
 
-  const handleSaveProfile = (e: React.FormEvent) => {
+  const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
+    setUsernameError(null);
+
+    const cleanUsername = username.trim() ? normalizeUsername(username) : "";
+    if (cleanUsername) {
+      if (!isValidUsername(cleanUsername)) {
+        setUsernameError(
+          "El usuario debe tener entre 3 y 24 caracteres (letras, números o guion bajo)."
+        );
+        return;
+      }
+      try {
+        const res = await fetch(
+          `/api/students/search?checkUsername=${encodeURIComponent(
+            cleanUsername
+          )}`
+        );
+        const data = await res.json();
+        if (!data.available) {
+          setUsernameError(data.reason || "Este @usuario ya está en uso.");
+          return;
+        }
+      } catch {
+        // continuar si no hay red
+      }
+    }
+
     updateStudentProfile({
       full_name: fullName,
+      username: cleanUsername || undefined,
       gender,
       phone,
       avatar_url: avatarUrl,
@@ -193,6 +226,11 @@ export default function StudentProfilePage() {
             />
           </div>
           <p className="truncate text-xs text-zinc-400">
+            {studentProfile.username ? (
+              <span className="mr-2 font-semibold text-emerald-400">
+                @{studentProfile.username}
+              </span>
+            ) : null}
             {studentProfile.email || "Perfil de Alumno"}
           </p>
           <p className="mt-0.5 text-[11px] font-medium text-emerald-400">
@@ -268,6 +306,34 @@ export default function StudentProfilePage() {
 
             <div>
               <label className="mb-1.5 block text-xs font-medium text-zinc-400">
+                Nombre de usuario (@usuario)
+              </label>
+              <div className="relative">
+                <AtSign className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-400" />
+                <input
+                  type="text"
+                  value={username}
+                  onChange={(e) => {
+                    setUsername(e.target.value);
+                    setUsernameError(null);
+                  }}
+                  placeholder="tu_usuario"
+                  className="min-h-[44px] w-full rounded-xl border border-white/10 bg-[#060607] pl-9 pr-3.5 text-sm text-white outline-none focus:border-emerald-500/60"
+                />
+              </div>
+              {usernameError ? (
+                <p className="mt-1 text-[11px] text-rose-400">{usernameError}</p>
+              ) : (
+                <p className="mt-1 text-[10px] text-zinc-500">
+                  Los coaches pueden buscarte y enviarte invitación por tu @usuario o correo.
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-zinc-400">
                 Teléfono / WhatsApp
               </label>
               <input
@@ -278,9 +344,7 @@ export default function StudentProfilePage() {
                 className="min-h-[44px] w-full rounded-xl border border-white/10 bg-[#060607] px-3.5 text-sm text-white outline-none focus:border-emerald-500/60"
               />
             </div>
-          </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label className="mb-1.5 block text-xs font-medium text-zinc-400">
                 Género (Guía Anatómica)
@@ -294,21 +358,21 @@ export default function StudentProfilePage() {
                 <option value="male">Hombre</option>
               </select>
             </div>
+          </div>
 
-            <div>
-              <label className="mb-1.5 block text-xs font-medium text-zinc-400">
-                URL de Foto de Perfil
-              </label>
-              <div className="relative">
-                <Camera className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
-                <input
-                  type="url"
-                  value={avatarUrl}
-                  onChange={(e) => setAvatarUrl(e.target.value)}
-                  placeholder="https://..."
-                  className="min-h-[44px] w-full rounded-xl border border-white/10 bg-[#060607] pl-9 pr-3.5 text-xs text-white outline-none focus:border-emerald-500/60"
-                />
-              </div>
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-zinc-400">
+              URL de Foto de Perfil
+            </label>
+            <div className="relative">
+              <Camera className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
+              <input
+                type="url"
+                value={avatarUrl}
+                onChange={(e) => setAvatarUrl(e.target.value)}
+                placeholder="https://..."
+                className="min-h-[44px] w-full rounded-xl border border-white/10 bg-[#060607] pl-9 pr-3.5 text-xs text-white outline-none focus:border-emerald-500/60"
+              />
             </div>
           </div>
 

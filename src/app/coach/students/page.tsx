@@ -66,9 +66,12 @@ function CoachStudentsContent() {
   const currentSaasPlan = getSaasPlanById(coachProfile.saas_plan_tier);
 
   const filtered = students.filter((s) => {
+    const cleanQ = query.trim().replace(/^@+/, "").toLowerCase();
     const matchesQuery =
-      s.invited_name.toLowerCase().includes(query.toLowerCase()) ||
-      s.invited_email.toLowerCase().includes(query.toLowerCase());
+      !cleanQ ||
+      s.invited_name.toLowerCase().includes(cleanQ) ||
+      s.invited_email.toLowerCase().includes(cleanQ) ||
+      (s.invited_username || "").toLowerCase().includes(cleanQ);
     if (!matchesQuery) return false;
     if (filter === "active")
       return s.invite_status === "active" && Boolean(s.student_id);
@@ -100,7 +103,7 @@ function CoachStudentsContent() {
           className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[#00FF90] px-4 text-xs font-bold text-zinc-950 transition hover:bg-[#48b73d] active:scale-[0.98]"
         >
           <UserPlus className="h-4 w-4" />
-          Invitar alumno
+          Buscar / Invitar alumno
         </button>
       </div>
 

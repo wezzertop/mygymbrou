@@ -82,6 +82,23 @@ export async function GET(request: Request) {
     try {
       const adminClient = createAdminSupabaseClient();
       if (adminClient) {
+        // Sincronizar @username y student_mode desde user_metadata al confirmar cuenta
+        const metaUsername =
+          typeof user.user_metadata?.username === "string"
+            ? user.user_metadata.username.trim().toLowerCase()
+            : null;
+        const metaStudentMode =
+          user.user_metadata?.student_mode === "independent" ||
+          user.user_metadata?.student_mode === "with_coach"
+            ? user.user_metadata.student_mode
+            : null;
+        if (metaUsername || metaStudentMode) {
+          const patch: Record<string, unknown> = {};
+          if (metaUsername) patch.username = metaUsername;
+          if (metaStudentMode) patch.student_mode = metaStudentMode;
+          await adminClient.from("profiles").update(patch).eq("id", user.id);
+        }
+
         const cleanEmail = user.email.toLowerCase();
         const { data: pendingSignups } = await adminClient
           .from("coach_students")

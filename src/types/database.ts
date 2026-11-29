@@ -20,6 +20,8 @@ export interface Profile {
   role: UserRole;
   gender?: Gender;
   full_name: string;
+  username?: string;
+  student_mode?: "independent" | "with_coach";
   email: string;
   avatar_url?: string;
   phone?: string;
@@ -263,6 +265,7 @@ export interface CoachStudentRelation {
   gender?: Gender;
   invited_name: string;
   invited_email: string;
+  invited_username?: string;
   invited_phone?: string;
   invite_token: string;
   invite_status: InviteStatus;

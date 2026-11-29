@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Activity,
+  AtSign,
   BellRing,
   Check,
   ChevronDown,
@@ -12,10 +13,12 @@ import {
   Copy,
   Dumbbell,
   HeartPulse,
+  Loader2,
   Mail,
   Phone,
   Plus,
   Ruler,
+  Search,
   Send,
   Sparkles,
   UserCheck,
@@ -56,6 +59,27 @@ export function InviteStudentModal({ open, onClose }: InviteStudentModalProps) {
     refreshData,
     isDemoMode,
   } = useApp();
+
+  // Búsqueda de alumno ya registrado por @usuario o correo
+  const [studentLookupQuery, setStudentLookupQuery] = useState("");
+  const [searchingStudents, setSearchingStudents] = useState(false);
+  const [lookupResults, setLookupResults] = useState<
+    Array<{
+      id: string;
+      full_name: string;
+      email: string;
+      username?: string | null;
+      avatar_url?: string | null;
+      fitness_goal?: string | null;
+      already_linked?: boolean;
+    }>
+  >([]);
+  const [selectedRegisteredStudent, setSelectedRegisteredStudent] = useState<{
+    id: string;
+    full_name: string;
+    email: string;
+    username?: string | null;
+  } | null>(null);
 
   // Nivel A: Datos Básicos
   const [name, setName] = useState("");
@@ -130,6 +154,95 @@ export function InviteStudentModal({ open, onClose }: InviteStudentModalProps) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [open, onClose]);
 
+  // Búsqueda con debounce de alumnos registrados por @usuario o correo
+  useEffect(() => {
+    const q = studentLookupQuery.trim();
+    if (!open || q.length < 2) {
+      setLookupResults([]);
+      setSearchingStudents(false);
+      return;
+    }
+
+    let active = true;
+    setSearchingStudents(true);
+    const timer = setTimeout(async () => {
+      try {
+        if (isDemoMode) {
+          const cleanQ = q.replace(/^@+/, "").toLowerCase();
+          const demoPool = [
+            {
+              id: "demo-ind-1",
+              full_name: "Andrea Morales",
+              email: "andrea.morales@email.com",
+              username: "andrea_fit",
+              fitness_goal: "Recomposición corporal",
+              already_linked: students.some(
+                (s) =>
+                  s.invited_email.toLowerCase() === "andrea.morales@email.com" &&
+                  (s.invite_status === "active" ||
+                    isPendingInviteStatus(s.invite_status))
+              ),
+            },
+            {
+              id: "demo-ind-2",
+              full_name: "Luis Hernández",
+              email: "luis.hernandez@email.com",
+              username: "luish_gym",
+              fitness_goal: "Hipertrofia",
+              already_linked: students.some(
+                (s) =>
+                  s.invited_email.toLowerCase() === "luis.hernandez@email.com" &&
+                  (s.invite_status === "active" ||
+                    isPendingInviteStatus(s.invite_status))
+              ),
+            },
+          ];
+          const hits = demoPool.filter(
+            (u) =>
+              u.username.includes(cleanQ) ||
+              u.email.includes(cleanQ) ||
+              u.full_name.toLowerCase().includes(cleanQ)
+          );
+          if (active) setLookupResults(hits);
+          return;
+        }
+
+        const res = await fetch(
+          `/api/students/search?q=${encodeURIComponent(q)}`
+        );
+        if (res.ok) {
+          const data = await res.json();
+          if (active && Array.isArray(data.students)) {
+            setLookupResults(data.students);
+          }
+        }
+      } catch {
+        if (active) setLookupResults([]);
+      } finally {
+        if (active) setSearchingStudents(false);
+      }
+    }, 300);
+
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [studentLookupQuery, open, isDemoMode, students]);
+
+  const handleSelectRegisteredStudent = (st: {
+    id: string;
+    full_name: string;
+    email: string;
+    username?: string | null;
+  }) => {
+    setSelectedRegisteredStudent(st);
+    setName(st.full_name);
+    setEmail(st.email);
+    setStudentLookupQuery("");
+    setLookupResults([]);
+    setInviteError(null);
+  };
+
   // Alumnos ilimitados en todos los planes: sin bloqueo por cuota.
 
   const bmi = useMemo(
@@ -146,6 +259,9 @@ export function InviteStudentModal({ open, onClose }: InviteStudentModalProps) {
   };
 
   const resetForm = () => {
+    setStudentLookupQuery("");
+    setLookupResults([]);
+    setSelectedRegisteredStudent(null);
     setName("");
     setEmail("");
     setPhone("");
@@ -350,6 +466,8 @@ export function InviteStudentModal({ open, onClose }: InviteStudentModalProps) {
         body: JSON.stringify({
           name: cleanName,
           email: cleanEmail,
+          username: selectedRegisteredStudent?.username || undefined,
+          studentId: selectedRegisteredStudent?.id || undefined,
           phone: phone.trim() || undefined,
           coachId: coachProfile.id,
           planId: selectedPlan?.id || null,
@@ -545,6 +663,113 @@ export function InviteStudentModal({ open, onClose }: InviteStudentModalProps) {
                   )}
                 </div>
               )}
+
+              {/* BUSCADOR DE ALUMNOS YA REGISTRADOS (por @usuario o correo) */}
+              <div className="space-y-2.5 rounded-xl border border-[#00FF90]/25 bg-[#00FF90]/[0.05] p-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="flex items-center gap-1.5 text-xs font-bold text-[#00FF90]">
+                    <Search className="h-3.5 w-3.5" />
+                    Buscar alumno registrado por @usuario o correo
+                  </label>
+                  <span className="text-[10px] text-zinc-400">
+                    Notificación In-App
+                  </span>
+                </div>
+
+                {selectedRegisteredStudent ? (
+                  <div className="flex items-center justify-between gap-2 rounded-xl border border-[#00FF90]/40 bg-[#060607] px-3 py-2.5">
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-bold text-white">
+                        {selectedRegisteredStudent.full_name}{" "}
+                        {selectedRegisteredStudent.username && (
+                          <span className="font-semibold text-[#00FF90]">
+                            @{selectedRegisteredStudent.username}
+                          </span>
+                        )}
+                      </p>
+                      <p className="truncate text-[11px] text-zinc-400">
+                        {selectedRegisteredStudent.email} · Le llegará una
+                        notificación in-app para Aceptar o Rechazar
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedRegisteredStudent(null);
+                        setName("");
+                        setEmail("");
+                      }}
+                      className="shrink-0 rounded-lg border border-white/15 px-2.5 py-1 text-[11px] font-semibold text-zinc-300 hover:text-white"
+                    >
+                      Cambiar
+                    </button>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    <div className="relative">
+                      <AtSign className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-400" />
+                      <input
+                        type="text"
+                        value={studentLookupQuery}
+                        onChange={(e) => setStudentLookupQuery(e.target.value)}
+                        placeholder="Ej. @andrea_fit o correo@ejemplo.com"
+                        className="w-full rounded-xl border border-white/15 bg-[#060607] py-2.5 pl-9 pr-9 text-xs text-white placeholder:text-zinc-500 outline-none focus:border-[#00FF90]/60"
+                      />
+                      {searchingStudents && (
+                        <Loader2 className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-emerald-400" />
+                      )}
+                    </div>
+
+                    {lookupResults.length > 0 && (
+                      <div className="max-h-44 space-y-1.5 overflow-y-auto pr-0.5">
+                        {lookupResults.map((st) => (
+                          <div
+                            key={st.id}
+                            className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#060607] px-3 py-2"
+                          >
+                            <div className="min-w-0">
+                              <p className="truncate text-xs font-bold text-white">
+                                {st.full_name}{" "}
+                                {st.username && (
+                                  <span className="font-semibold text-emerald-400">
+                                    @{st.username}
+                                  </span>
+                                )}
+                              </p>
+                              <p className="truncate text-[10px] text-zinc-400">
+                                {st.email}
+                                {st.fitness_goal ? ` · ${st.fitness_goal}` : ""}
+                              </p>
+                            </div>
+                            {st.already_linked ? (
+                              <span className="shrink-0 rounded-lg bg-white/[0.06] px-2.5 py-1 text-[10px] font-semibold text-zinc-400">
+                                Ya vinculado
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => handleSelectRegisteredStudent(st)}
+                                className="shrink-0 rounded-lg bg-[#00FF90] px-3 py-1.5 text-[11px] font-extrabold text-zinc-950 transition hover:bg-[#48b73d]"
+                              >
+                                Seleccionar
+                              </button>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {studentLookupQuery.trim().length >= 2 &&
+                      !searchingStudents &&
+                      lookupResults.length === 0 && (
+                        <p className="text-[11px] text-zinc-400">
+                          No encontramos esa cuenta registrada. Puedes invitarlo
+                          abajo con su nombre y correo para que se registre.
+                        </p>
+                      )}
+                  </div>
+                )}
+              </div>
 
               {/* NIVEL A: Datos Básicos de Invitación */}
               <div className="space-y-3.5">

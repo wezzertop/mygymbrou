@@ -285,13 +285,22 @@ function AuthLoginContent() {
                 </Link>
               </p>
             ) : (
-              <div className="space-y-2">
-                <p className="flex items-center justify-center gap-1.5 text-zinc-300">
-                  <UserCheck className="h-4 w-4 text-emerald-400" />
-                  Los alumnos acceden por invitación de su Coach.
+              <div className="space-y-2.5">
+                <p>
+                  ¿Eres alumno y aún no tienes cuenta?{" "}
+                  <Link
+                    href="/auth/register-student"
+                    className="font-bold text-emerald-400 transition hover:text-emerald-300 hover:underline"
+                  >
+                    Regístrate gratis aquí
+                  </Link>
                 </p>
-                {demoMode ? (
-                  <p>
+                <p className="flex items-center justify-center gap-1.5 text-[11px] text-zinc-400">
+                  <UserCheck className="h-3.5 w-3.5 text-emerald-400" />
+                  Entrena de forma independiente o vincúlate con tu Coach cuando quieras.
+                </p>
+                {demoMode && (
+                  <p className="text-[11px]">
                     ¿Recibiste un correo de invitación?{" "}
                     <Link
                       href="/auth/activate?token=demo-token-mateo&email=mateo.herrera@email.com&name=Mateo%20Herrera"
@@ -299,10 +308,6 @@ function AuthLoginContent() {
                     >
                       Probar activación aquí
                     </Link>
-                  </p>
-                ) : (
-                  <p className="text-zinc-400">
-                    Revisa el enlace de activación enviado a tu correo por tu Coach.
                   </p>
                 )}
               </div>

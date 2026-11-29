@@ -340,22 +340,30 @@ export async function POST(request: Request) {
     }
 
     const targetStudentId = asUuidOrNull(body.student_id);
+    const isSelfStudentWorkout =
+      Boolean(targetStudentId) &&
+      targetStudentId === user.id &&
+      !Boolean(body.is_template);
     const isTemplate = Boolean(body.is_template) || !targetStudentId;
     const isActive = body.is_active !== false;
     const startDate = asIsoDateOrNull(body.start_date);
     const endDate = asIsoDateOrNull(body.end_date);
     const cleanDesc = body.description?.trim() || null;
 
-    // Validar permisos del Coach: plantillas según plan y relación activa si se asigna a alumno
+    // Validar permisos: Coaches/Admin pueden crear para sus alumnos o plantillas;
+    // Alumnos (independientes o con coach) pueden crear su propio plan personal (student_id === user.id).
     const { data: coachProf } = await adminClient
       .from("profiles")
       .select("role, saas_plan_tier")
       .eq("id", user.id)
       .maybeSingle();
 
-    if (coachProf && coachProf.role !== "coach" && coachProf.role !== "admin") {
+    const isCoachOrAdmin =
+      !coachProf || coachProf.role === "coach" || coachProf.role === "admin";
+
+    if (!isCoachOrAdmin && !isSelfStudentWorkout) {
       return NextResponse.json(
-        { error: "Solo un Coach puede crear o asignar rutinas." },
+        { error: "Solo puedes crear rutinas personales para tu propia cuenta." },
         { status: 403 }
       );
     }
@@ -373,7 +381,7 @@ export async function POST(request: Request) {
       }
     }
 
-    if (targetStudentId && !isTemplate) {
+    if (targetStudentId && !isTemplate && !isSelfStudentWorkout) {
       const { data: rel } = await adminClient
         .from("coach_students")
         .select("id")
@@ -604,8 +612,8 @@ export async function POST(request: Request) {
       });
     }
 
-    // Notificar al alumno en base de datos
-    if (targetStudentId && !isTemplate) {
+    // Notificar al alumno en base de datos (solo si la asignó su Coach, no si es plan personal propio)
+    if (targetStudentId && !isTemplate && !isSelfStudentWorkout) {
       await adminClient.from("notifications").insert({
         user_id: targetStudentId,
         title: "Nueva rutina asignada por tu Coach",

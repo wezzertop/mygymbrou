@@ -5,14 +5,16 @@ import Link from "next/link";
 import {
   CalendarDays,
   CheckCircle2,
-  Dumbbell,
-  Layers,
+  ChevronDown,
+  ChevronUp,
+  Eye,
+  FileDown,
   Loader2,
   Lock,
+  MessageCircle,
   Plus,
   Search,
   Send,
-  Sparkles,
   Trash2,
   Upload,
   X,
@@ -21,16 +23,40 @@ import { useApp } from "@/context/AppContext";
 import { getPlanCapabilities } from "@/lib/saas-plans";
 import { ExerciseVisualDemo } from "@/components/ExerciseVisualDemo";
 import {
+  filterAndRankExercises,
   loadLiveExerciseCatalog,
-  normalizeSearchText,
 } from "@/lib/live-exercise-catalog";
+import {
+  buildFriendlyShareSummary,
+  buildWhatsAppShareUrl,
+  exportStudentPdf,
+} from "@/lib/pdf-export";
 import {
   ExerciseFrame,
   ExerciseLibraryItem,
   Gender,
   MuscleGroup,
   WorkoutExercise,
+  WorkoutPlan,
 } from "@/types/database";
+
+interface DraftDay {
+  id: string;
+  title: string;
+  focus_area: string;
+  assigned_weekdays: number[];
+  exercises: WorkoutExercise[];
+}
+
+const TECHNIQUE_PRESETS = [
+  "Dropset última serie",
+  "Serie descendente",
+  "Superserie",
+  "Circuito sin descanso",
+  "Al fallo controlado",
+  "Cardio 15 min al final",
+  "Abdomen 3×20 al cerrar",
+];
 
 const MUSCLE_GROUPS: ("Todos" | MuscleGroup)[] = [
   "Todos",
@@ -160,12 +186,11 @@ export default function CoachWorkoutsPage() {
     };
   }, []);
 
-  // Routine Builder state
+  // Routine Builder state (Multi-día)
   const [targetStudentId, setTargetStudentId] = useState(
     activeStudents[0]?.student_id || ""
   );
   const [routineTitle, setRoutineTitle] = useState("Rutina Personalizada Visual");
-  const [dayTitle, setDayTitle] = useState("Día 1: Fuerza y Tonificación");
   const [routineGoal, setRoutineGoal] = useState("Hipertrofia");
   const [routineLevel, setRoutineLevel] = useState<
     "principiante" | "intermedio" | "avanzado"
@@ -175,10 +200,30 @@ export default function CoachWorkoutsPage() {
   const [endDate, setEndDate] = useState(() =>
     addDaysToIso(toLocalIsoDate(new Date()), 27)
   );
-  const [selectedWeekdays, setSelectedWeekdays] = useState<number[]>([1, 3, 5]);
-  const [draftExercises, setDraftExercises] = useState<WorkoutExercise[]>([]);
+  const [draftDays, setDraftDays] = useState<DraftDay[]>([
+    {
+      id: "draft-day-1",
+      title: "Día 1: Fuerza y Tonificación",
+      focus_area: "General",
+      assigned_weekdays: [1, 3, 5],
+      exercises: [],
+    },
+  ]);
+  const [activeDraftDayIdx, setActiveDraftDayIdx] = useState(0);
   const [dateError, setDateError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [previewWorkout, setPreviewWorkout] = useState<WorkoutPlan | null>(null);
+  const [exportingPdfId, setExportingPdfId] = useState<string | null>(null);
+
+  const activeDraftDay = draftDays[activeDraftDayIdx] || draftDays[0];
+  const draftExercises = activeDraftDay?.exercises || [];
+  const totalDraftExercises = draftDays.reduce(
+    (sum, d) => sum + d.exercises.length,
+    0
+  );
+  const allAssignedWeekdays = Array.from(
+    new Set(draftDays.flatMap((d) => d.assigned_weekdays))
+  );
 
   useEffect(() => {
     if (!targetStudentId && activeStudents[0]?.student_id) {
@@ -207,34 +252,17 @@ export default function CoachWorkoutsPage() {
   const [frame4Url, setFrame4Url] = useState("");
   const [customInterval, setCustomInterval] = useState("650");
 
-  const normalizedQuery = normalizeSearchText(search);
-  const matchesExercise = (ex: ExerciseLibraryItem) => {
-    const matchGroup = groupFilter === "Todos" || ex.muscle_group === groupFilter;
-    if (!matchGroup) return false;
-    if (!normalizedQuery) return true;
-    const haystack = normalizeSearchText(
-      [
-        ex.name,
-        ex.muscle_group,
-        ex.equipment,
-        ...(ex.primary_muscles || []),
-        ...(ex.secondary_muscles || []),
-        ...(ex.search_aliases || []),
-      ].join(" ")
-    );
-    return normalizedQuery
-      .split(/\s+/)
-      .filter(Boolean)
-      .every((token) => haystack.includes(token));
-  };
-
   const customCoachExercises = exerciseLibrary.filter((e) => e.coach_id !== null);
   const baseCatalog =
     externalExercises.length > 0
       ? [...customCoachExercises, ...externalExercises]
       : exerciseLibrary;
 
-  const allFilteredCatalog = baseCatalog.filter(matchesExercise);
+  const allFilteredCatalog = filterAndRankExercises(
+    baseCatalog,
+    search,
+    groupFilter
+  );
   const filteredCatalog = allFilteredCatalog.slice(0, visibleCount);
   const hasMoreCatalog = allFilteredCatalog.length > visibleCount;
 
@@ -246,18 +274,55 @@ export default function CoachWorkoutsPage() {
     }
   };
 
-  const toggleWeekday = (num: number) => {
-    setSelectedWeekdays((prev) =>
-      prev.includes(num) ? prev.filter((d) => d !== num) : [...prev, num]
+  const updateActiveDraftDay = (patch: Partial<DraftDay>) => {
+    setDraftDays((prev) =>
+      prev.map((d, idx) => (idx === activeDraftDayIdx ? { ...d, ...patch } : d))
     );
   };
 
+  const addDraftDay = () => {
+    const nextNum = draftDays.length + 1;
+    const defaultWeekdays: Record<number, number[]> = {
+      2: [2, 4],
+      3: [3, 5],
+      4: [4, 6],
+      5: [5],
+      6: [6],
+    };
+    setDraftDays((prev) => [
+      ...prev,
+      {
+        id: `draft-day-${Date.now()}-${nextNum}`,
+        title: `Día ${nextNum}: Sesión ${nextNum}`,
+        focus_area: "General",
+        assigned_weekdays: defaultWeekdays[nextNum] || [1],
+        exercises: [],
+      },
+    ]);
+    setActiveDraftDayIdx(draftDays.length);
+  };
+
+  const removeDraftDay = (idx: number) => {
+    if (draftDays.length <= 1) return;
+    setDraftDays((prev) => prev.filter((_, i) => i !== idx));
+    setActiveDraftDayIdx((prev) => Math.max(0, prev >= idx ? prev - 1 : prev));
+  };
+
+  const toggleWeekday = (num: number) => {
+    const cur = activeDraftDay?.assigned_weekdays || [];
+    const next = cur.includes(num)
+      ? cur.filter((d) => d !== num)
+      : [...cur, num];
+    updateActiveDraftDay({ assigned_weekdays: next });
+  };
+
   const handleAddFromCatalog = (item: ExerciseLibraryItem) => {
+    const currentList = activeDraftDay?.exercises || [];
     const next: WorkoutExercise = {
       id: `draft-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
-      workout_day_id: "draft-day",
+      workout_day_id: activeDraftDay?.id || "draft-day",
       exercise_library_id: item.id,
-      sort_order: draftExercises.length + 1,
+      sort_order: currentList.length + 1,
       name: item.name,
       muscle_group: item.muscle_group,
       primary_muscles: item.primary_muscles,
@@ -275,28 +340,102 @@ export default function CoachWorkoutsPage() {
       frame_interval_ms: item.frame_interval_ms || 850,
       animation_key: item.animation_key,
     };
-    setDraftExercises((prev) => [...prev, next]);
+    updateActiveDraftDay({
+      exercises: [...currentList, next],
+      focus_area:
+        activeDraftDay?.focus_area === "General" || !activeDraftDay?.focus_area
+          ? item.muscle_group
+          : activeDraftDay.focus_area,
+    });
   };
 
   const updateDraftExercise = (
     id: string,
     patch: Partial<WorkoutExercise>
   ) => {
-    setDraftExercises((prev) =>
-      prev.map((e) => (e.id === id ? { ...e, ...patch } : e))
+    updateActiveDraftDay({
+      exercises: (activeDraftDay?.exercises || []).map((e) =>
+        e.id === id ? { ...e, ...patch } : e
+      ),
+    });
+  };
+
+  const removeDraftExercise = (id: string) => {
+    updateActiveDraftDay({
+      exercises: (activeDraftDay?.exercises || []).filter((e) => e.id !== id),
+    });
+  };
+
+  const moveDraftExercise = (idx: number, dir: -1 | 1) => {
+    const list = [...(activeDraftDay?.exercises || [])];
+    const target = idx + dir;
+    if (target < 0 || target >= list.length) return;
+    [list[idx], list[target]] = [list[target], list[idx]];
+    updateActiveDraftDay({ exercises: list });
+  };
+
+  const buildCoachPdfPayload = (w: WorkoutPlan) => {
+    const assignedStudent =
+      students.find((s) => s.student_id === w.student_id) ||
+      activeStudents[0] || {
+        id: "template-preview",
+        coach_id: coachProfile.id,
+        student_id: null,
+        plan_id: null,
+        gender: previewGender,
+        invited_name: w.is_template ? "Plantilla de Entrenamiento" : "Alumno MiGymBrou",
+        invited_email: "",
+        invite_token: "",
+        invite_status: "active" as const,
+        subscription_status: "active" as const,
+        subscription_plan_name: coachProfile.brand_name || "MiGymBrou",
+        subscription_price: 0,
+        subscription_started_at: new Date().toISOString().slice(0, 10),
+        expires_at: new Date().toISOString().slice(0, 10),
+        next_billing_date: new Date().toISOString().slice(0, 10),
+        created_at: new Date().toISOString(),
+      };
+    return {
+      section: "workout" as const,
+      coach: coachProfile,
+      student: assignedStudent,
+      workout: w,
+      assessments: [],
+      appointments: [],
+      exerciseLibrary: baseCatalog,
+    };
+  };
+
+  const handleExportRoutinePdf = async (w: WorkoutPlan) => {
+    setExportingPdfId(w.id);
+    try {
+      await exportStudentPdf(buildCoachPdfPayload(w));
+    } finally {
+      setExportingPdfId(null);
+    }
+  };
+
+  const handleShareRoutineWhatsApp = (w: WorkoutPlan) => {
+    const payload = buildCoachPdfPayload(w);
+    const summary = buildFriendlyShareSummary(payload);
+    window.open(
+      buildWhatsAppShareUrl(summary, payload.student.invited_phone || payload.student.phone),
+      "_blank",
+      "noopener,noreferrer"
     );
   };
 
   const handlePublishRoutine = (e: React.FormEvent) => {
     e.preventDefault();
     setDateError(null);
-    if (draftExercises.length === 0) return;
+    const nonEmptyDays = draftDays.filter((d) => d.exercises.length > 0);
+    if (nonEmptyDays.length === 0) return;
     if (!saveAsTemplate && !targetStudentId) return;
     if (!saveAsTemplate && startDate && endDate && endDate < startDate) {
       setDateError("La fecha de fin debe ser igual o posterior a la fecha de inicio.");
       return;
     }
-    const dayId = `day-${Date.now()}`;
+    const baseTs = Date.now();
     addWorkoutPlan({
       coach_id: coachProfile.id,
       student_id: saveAsTemplate ? null : targetStudentId,
@@ -304,37 +443,50 @@ export default function CoachWorkoutsPage() {
       title: saveAsTemplate ? `Plantilla: ${routineTitle}` : routineTitle,
       description:
         routineDescription.trim() ||
-        "Rutina armada desde el Catálogo Anatómico Visual con vigencia y días asignados.",
+        "Rutina visual estructurada por días con ejercicios, descansos y notas técnicas.",
       goal: routineGoal,
       level: routineLevel,
       start_date: saveAsTemplate ? null : startDate || null,
       end_date: saveAsTemplate ? null : endDate || null,
       is_active: true,
-      days: [
-        {
+      days: nonEmptyDays.map((d, dayIdx) => {
+        const dayId = `day-${baseTs}-${dayIdx + 1}`;
+        return {
           id: dayId,
           workout_id: "pending",
-          day_number: 1,
-          title: dayTitle,
-          focus_area: draftExercises[0]?.muscle_group || "General",
+          day_number: dayIdx + 1,
+          title: d.title.trim() || `Día ${dayIdx + 1}`,
+          focus_area:
+            d.focus_area && d.focus_area !== "General"
+              ? d.focus_area
+              : d.exercises[0]?.muscle_group || "General",
           assigned_weekdays:
-            selectedWeekdays.length > 0 ? selectedWeekdays : [1, 3, 5],
-          estimated_minutes: Math.max(35, draftExercises.length * 12),
-          exercises: draftExercises.map((ex, idx) => ({
+            d.assigned_weekdays.length > 0 ? d.assigned_weekdays : [1, 3, 5],
+          estimated_minutes: Math.max(35, d.exercises.length * 10),
+          exercises: d.exercises.map((ex, idx) => ({
             ...ex,
             workout_day_id: dayId,
             sort_order: idx + 1,
           })),
-        },
-      ],
+        };
+      }),
     });
-    setDraftExercises([]);
+    setDraftDays([
+      {
+        id: `draft-day-${Date.now()}`,
+        title: "Día 1: Fuerza y Tonificación",
+        focus_area: "General",
+        assigned_weekdays: [1, 3, 5],
+        exercises: [],
+      },
+    ]);
+    setActiveDraftDayIdx(0);
     setRoutineDescription("");
     setBuilderModalOpen(false);
     setToast(
       saveAsTemplate
-        ? "Plantilla guardada. Ya puedes asignarla en 1 clic desde Mis Plantillas."
-        : "Rutina asignada con su vigencia en el calendario del alumno."
+        ? "Plantilla visual guardada. Ya puedes previsualizarla, exportar PDF o asignarla en 1 clic."
+        : "Rutina visual asignada con imágenes y vigencia en el calendario del alumno."
     );
     setTimeout(() => setToast(null), 3500);
   };
@@ -348,7 +500,7 @@ export default function CoachWorkoutsPage() {
 
   const scheduledSessionsCount =
     startDate && endDate
-      ? countSessionsInRange(startDate, endDate, selectedWeekdays)
+      ? countSessionsInRange(startDate, endDate, allAssignedWeekdays)
       : null;
 
   const handleCreateCustomExercise = (e: React.FormEvent) => {
@@ -512,16 +664,61 @@ export default function CoachWorkoutsPage() {
               className="min-h-[44px] w-full rounded-xl border border-white/15 bg-[#0e0f12] px-3.5 py-2 text-sm text-white outline-none focus:border-emerald-500/60"
             />
           </div>
+
+          {/* Selector Multi-Día / Sesiones */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <label className="text-xs font-semibold text-zinc-300">
+                Días / Sesiones ({draftDays.length})
+              </label>
+              <button
+                type="button"
+                onClick={addDraftDay}
+                className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-bold text-emerald-300 transition hover:bg-emerald-500/25"
+              >
+                <Plus className="h-3 w-3" />
+                Agregar día
+              </button>
+            </div>
+            <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-1">
+              {draftDays.map((d, idx) => (
+                <div key={d.id} className="flex shrink-0 items-center gap-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setActiveDraftDayIdx(idx)}
+                    className={`rounded-lg px-3 py-1.5 text-[11px] font-semibold transition ${
+                      idx === activeDraftDayIdx
+                        ? "bg-emerald-500 text-zinc-950"
+                        : "border border-white/10 bg-[#0e0f12] text-zinc-400 hover:text-white"
+                    }`}
+                  >
+                    Día {idx + 1} ({d.exercises.length})
+                  </button>
+                  {draftDays.length > 1 && idx === activeDraftDayIdx && (
+                    <button
+                      type="button"
+                      onClick={() => removeDraftDay(idx)}
+                      aria-label="Eliminar día"
+                      className="flex h-7 w-7 items-center justify-center rounded-lg text-zinc-500 hover:bg-rose-500/15 hover:text-rose-400"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+
           <div>
             <label className="mb-1.5 block text-xs font-medium text-zinc-300">
-              Sesión / Día
+              Título del Día {activeDraftDayIdx + 1}
             </label>
             <input
               type="text"
               required
-              value={dayTitle}
-              onChange={(e) => setDayTitle(e.target.value)}
-              placeholder="Ej. Día 1: Fuerza y Tonificación"
+              value={activeDraftDay?.title || ""}
+              onChange={(e) => updateActiveDraftDay({ title: e.target.value })}
+              placeholder="Ej. Día 1: Pecho, Hombro y Tríceps"
               className="min-h-[44px] w-full rounded-xl border border-white/15 bg-[#0e0f12] px-3.5 py-2 text-sm text-white outline-none focus:border-emerald-500/60"
             />
           </div>
@@ -642,30 +839,30 @@ export default function CoachWorkoutsPage() {
           </div>
         )}
 
-        {/* Días de la semana */}
+        {/* Días de la semana para el día activo */}
         <div className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <label className="text-xs font-semibold text-zinc-200">
-              Días asignados en calendario
+              Días en calendario (Día {activeDraftDayIdx + 1})
             </label>
             <div className="flex flex-wrap gap-1">
               <button
                 type="button"
-                onClick={() => setSelectedWeekdays([1, 3, 5])}
+                onClick={() => updateActiveDraftDay({ assigned_weekdays: [1, 3, 5] })}
                 className="rounded-md border border-white/10 bg-[#0e0f12] px-2 py-0.5 text-[10px] font-medium text-zinc-400 hover:text-white"
               >
                 L-M-V
               </button>
               <button
                 type="button"
-                onClick={() => setSelectedWeekdays([1, 2, 4, 5])}
+                onClick={() => updateActiveDraftDay({ assigned_weekdays: [1, 2, 4, 5] })}
                 className="rounded-md border border-white/10 bg-[#0e0f12] px-2 py-0.5 text-[10px] font-medium text-zinc-400 hover:text-white"
               >
                 L-M-J-V
               </button>
               <button
                 type="button"
-                onClick={() => setSelectedWeekdays([1, 2, 3, 4, 5])}
+                onClick={() => updateActiveDraftDay({ assigned_weekdays: [1, 2, 3, 4, 5] })}
                 className="rounded-md border border-white/10 bg-[#0e0f12] px-2 py-0.5 text-[10px] font-medium text-zinc-400 hover:text-white"
               >
                 Lun-Vie
@@ -675,7 +872,7 @@ export default function CoachWorkoutsPage() {
 
           <div className="grid grid-cols-7 gap-1.5">
             {WEEKDAYS.map((wd) => {
-              const active = selectedWeekdays.includes(wd.num);
+              const active = (activeDraftDay?.assigned_weekdays || []).includes(wd.num);
               return (
                 <button
                   key={wd.num}
@@ -718,66 +915,96 @@ export default function CoachWorkoutsPage() {
                 <strong className="text-white">
                   {formatShortEsDate(startDate)}
                 </strong>{" "}
-                sin fecha de cierre ({selectedWeekdays.length} días/sem).
+                sin fecha de cierre ({allAssignedWeekdays.length} días/sem).
               </span>
             ) : (
               <span>
-                Sin rango fijo ({selectedWeekdays.length} días/sem).
+                Sin rango fijo ({allAssignedWeekdays.length} días/sem).
               </span>
             )}
           </div>
         )}
       </div>
 
-      {/* 3. Notas del Coach */}
+      {/* 3. Notas generales del Coach */}
       <div>
         <label className="mb-1.5 block text-xs font-medium text-zinc-400">
-          Indicaciones del Coach (opcional)
+          Indicaciones generales / Cardio / Abdomen (opcional)
         </label>
         <textarea
           rows={2}
           value={routineDescription}
           onChange={(e) => setRoutineDescription(e.target.value)}
-          placeholder="Ej. Calentar 8 min antes de empezar, controlar fase excéntrica en 3 segundos..."
+          placeholder="Ej. Calentar 8 min, cardio LISS 20 min al terminar, abdomen 3 circuitos..."
           className="w-full rounded-xl border border-white/15 bg-[#060607] px-3.5 py-2.5 text-sm text-white outline-none focus:border-emerald-500/60"
         />
       </div>
 
-      {/* 4. Lista de ejercicios seleccionados */}
+      {/* 4. Lista de ejercicios seleccionados para el día activo */}
       <div className="space-y-2.5">
         <div className="flex items-center justify-between">
           <p className="text-xs font-semibold text-zinc-300">
-            Ejercicios en la rutina ({draftExercises.length})
+            Ejercicios Día {activeDraftDayIdx + 1} ({draftExercises.length})
           </p>
           {draftExercises.length > 0 && (
             <span className="text-[11px] text-zinc-500">
-              ~{Math.max(35, draftExercises.length * 12)} min aprox.
+              ~{Math.max(35, draftExercises.length * 10)} min aprox.
             </span>
           )}
         </div>
 
-        <div className="max-h-72 space-y-2.5 overflow-y-auto pr-1">
+        <div className="max-h-80 space-y-2.5 overflow-y-auto pr-1">
           {draftExercises.map((ex, idx) => (
             <div
               key={ex.id}
               className="space-y-2.5 rounded-xl border border-white/[0.08] bg-[#060607] p-3"
             >
               <div className="flex items-center justify-between gap-2">
-                <p className="truncate text-xs font-bold text-white">
-                  {idx + 1}. {ex.name}
-                </p>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setDraftExercises((prev) =>
-                      prev.filter((i) => i.id !== ex.id)
-                    )
-                  }
-                  aria-label="Quitar ejercicio"
-                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-zinc-500 hover:bg-rose-500/10 hover:text-rose-400"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
+                <div className="flex min-w-0 items-center gap-2.5">
+                  {ex.media_url && (
+                    <img
+                      src={ex.media_url}
+                      alt={ex.name}
+                      className="h-9 w-11 shrink-0 rounded-lg border border-white/10 object-cover"
+                    />
+                  )}
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-bold text-white">
+                      {idx + 1}. {ex.name}
+                    </p>
+                    <p className="text-[10px] text-emerald-400">
+                      {ex.muscle_group}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex shrink-0 items-center gap-0.5">
+                  <button
+                    type="button"
+                    disabled={idx === 0}
+                    onClick={() => moveDraftExercise(idx, -1)}
+                    aria-label="Subir ejercicio"
+                    className="flex h-7 w-7 items-center justify-center rounded-lg text-zinc-500 hover:bg-white/[0.06] hover:text-white disabled:opacity-30"
+                  >
+                    <ChevronUp className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={idx === draftExercises.length - 1}
+                    onClick={() => moveDraftExercise(idx, 1)}
+                    aria-label="Bajar ejercicio"
+                    className="flex h-7 w-7 items-center justify-center rounded-lg text-zinc-500 hover:bg-white/[0.06] hover:text-white disabled:opacity-30"
+                  >
+                    <ChevronDown className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => removeDraftExercise(ex.id)}
+                    aria-label="Quitar ejercicio"
+                    className="flex h-7 w-7 items-center justify-center rounded-lg text-zinc-500 hover:bg-rose-500/10 hover:text-rose-400"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               </div>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-1.5">
                 <div>
@@ -799,7 +1026,7 @@ export default function CoachWorkoutsPage() {
                 </div>
                 <div>
                   <label className="mb-0.5 block text-[10px] text-zinc-500">
-                    Reps
+                    Reps / Tiempo
                   </label>
                   <input
                     type="text"
@@ -807,6 +1034,7 @@ export default function CoachWorkoutsPage() {
                     onChange={(e) =>
                       updateDraftExercise(ex.id, { reps: e.target.value })
                     }
+                    placeholder="10-12"
                     className="min-h-[38px] w-full rounded-lg border border-white/10 bg-[#0e0f12] px-2.5 py-1 text-xs text-white"
                   />
                 </div>
@@ -816,12 +1044,12 @@ export default function CoachWorkoutsPage() {
                   </label>
                   <input
                     type="number"
-                    min="15"
+                    min="0"
                     max="300"
                     value={ex.rest_seconds}
                     onChange={(e) =>
                       updateDraftExercise(ex.id, {
-                        rest_seconds: Number(e.target.value) || 90,
+                        rest_seconds: Number(e.target.value) || 0,
                       })
                     }
                     className="min-h-[38px] w-full rounded-lg border border-white/10 bg-[#0e0f12] px-2.5 py-1 text-xs text-white"
@@ -842,6 +1070,37 @@ export default function CoachWorkoutsPage() {
                     placeholder="RPE 8"
                     className="min-h-[38px] w-full rounded-lg border border-white/10 bg-[#0e0f12] px-2.5 py-1 text-xs text-white"
                   />
+                </div>
+              </div>
+
+              {/* Nota técnica estructurada (Dropset, descendente, circuito, cardio/abdomen) */}
+              <div className="space-y-1.5">
+                <input
+                  type="text"
+                  value={ex.coach_notes || ""}
+                  onChange={(e) =>
+                    updateDraftExercise(ex.id, { coach_notes: e.target.value })
+                  }
+                  placeholder="Nota técnica (ej. Serie descendente en última serie, tempo 3-1-1...)"
+                  className="w-full rounded-lg border border-white/10 bg-[#0e0f12] px-2.5 py-1.5 text-[11px] text-zinc-200 placeholder:text-zinc-500 outline-none focus:border-emerald-500/50"
+                />
+                <div className="no-scrollbar flex gap-1 overflow-x-auto pb-0.5">
+                  {TECHNIQUE_PRESETS.map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() =>
+                        updateDraftExercise(ex.id, {
+                          coach_notes: ex.coach_notes
+                            ? `${ex.coach_notes} · ${preset}`
+                            : preset,
+                        })
+                      }
+                      className="shrink-0 rounded-md border border-white/10 bg-[#0e0f12] px-2 py-0.5 text-[10px] text-zinc-400 transition hover:border-emerald-500/40 hover:text-emerald-300"
+                    >
+                      + {preset}
+                    </button>
+                  ))}
                 </div>
               </div>
             </div>
@@ -944,92 +1203,155 @@ export default function CoachWorkoutsPage() {
         >
           <Send className="h-3.5 w-3.5" />
           <span>Asignar</span>
-          {draftExercises.length > 0 && (
+          {totalDraftExercises > 0 && (
             <span className="flex h-5 min-w-5 items-center justify-center rounded-md bg-emerald-500 px-1.5 text-[10px] font-bold text-zinc-950">
-              {draftExercises.length}
+              {totalDraftExercises}
             </span>
           )}
         </button>
       </div>
 
-      {/* TAB: MIS RUTINAS Y PLANTILLAS (Asignación en 1 clic) */}
+      {/* TAB: MIS RUTINAS Y PLANTILLAS (Vista Visual, PDF con Imágenes, WhatsApp y Asignación en 1 clic) */}
       {viewTab === "templates" && (
         <div className="grid gap-4 sm:grid-cols-2">
-          {workouts.map((w) => (
-            <div
-              key={w.id}
-              className="flex flex-col justify-between gap-4 rounded-xl border border-white/[0.08] bg-[#0e0f12] p-5"
-            >
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-0.5 text-[10px] font-medium text-emerald-400">
-                    {w.is_template ? "Plantilla" : "Rutina activa"}
-                  </span>
-                  <span className="text-[11px] text-zinc-500">
-                    {w.days.length} día(s) ·{" "}
-                    {w.days.reduce((sum, d) => sum + d.exercises.length, 0)} ejerc.
-                  </span>
-                </div>
-                <h3 className="mt-2 text-base font-semibold text-white">
-                  {w.title}
-                </h3>
-                {w.description && (
-                  <p className="mt-1 text-xs text-zinc-400">{w.description}</p>
-                )}
-              </div>
+          {workouts.map((w) => {
+            const totalEx = w.days.reduce((sum, d) => sum + d.exercises.length, 0);
+            const previewThumbs = w.days
+              .flatMap((d) => d.exercises)
+              .map((ex) => ex.media_url || ex.frames?.female?.[0]?.image_url)
+              .filter(Boolean)
+              .slice(0, 4) as string[];
+            const assignedStudent = students.find((s) => s.student_id === w.student_id);
 
-              {quickAssignTemplateId === w.id ? (
-                <div className="space-y-2.5 rounded-xl border border-white/10 bg-[#060607] p-3">
-                  <select
-                    value={quickAssignStudentId}
-                    onChange={(e) => setQuickAssignStudentId(e.target.value)}
-                    className="min-h-[40px] w-full rounded-lg border border-white/10 bg-[#0e0f12] px-3 text-xs text-white"
-                  >
-                    {activeStudents.map((s) => (
-                      <option key={s.id} value={s.student_id!}>
-                        {s.invited_name}
-                      </option>
-                    ))}
-                  </select>
-                  <div className="flex gap-2">
+            return (
+              <div
+                key={w.id}
+                className="flex flex-col justify-between gap-4 rounded-xl border border-white/[0.08] bg-[#0e0f12] p-5"
+              >
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-0.5 text-[10px] font-medium text-emerald-400">
+                      {w.is_template
+                        ? "Plantilla"
+                        : assignedStudent
+                        ? `Alumno: ${assignedStudent.invited_name}`
+                        : "Rutina activa"}
+                    </span>
+                    <span className="text-[11px] text-zinc-500">
+                      {w.days.length} día(s) · {totalEx} ejerc.
+                    </span>
+                  </div>
+                  <h3 className="text-base font-semibold text-white">
+                    {w.title}
+                  </h3>
+                  {w.description && (
+                    <p className="text-xs text-zinc-400 line-clamp-2">
+                      {w.description}
+                    </p>
+                  )}
+
+                  {/* Miniaturas limpias de los ejercicios de la rutina */}
+                  {previewThumbs.length > 0 && (
+                    <div className="flex items-center gap-1.5 pt-1">
+                      {previewThumbs.map((src, i) => (
+                        <img
+                          key={`${w.id}-thumb-${i}`}
+                          src={src}
+                          alt={w.title}
+                          className="h-11 w-14 rounded-lg border border-white/10 object-cover"
+                        />
+                      ))}
+                      {totalEx > previewThumbs.length && (
+                        <span className="flex h-11 min-w-11 items-center justify-center rounded-lg border border-white/10 bg-[#060607] px-2 text-[11px] font-bold text-zinc-400">
+                          +{totalEx - previewThumbs.length}
+                        </span>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Acciones profesionales: Vista previa, PDF con imágenes, WhatsApp */}
+                  <div className="grid grid-cols-3 gap-1.5 pt-1">
                     <button
                       type="button"
-                      onClick={() => {
-                        if (!quickAssignStudentId) return;
-                        assignWorkoutToStudent(w.id, quickAssignStudentId);
-                        setQuickAssignTemplateId(null);
-                        setToast(`Rutina "${w.title}" asignada al alumno.`);
-                        setTimeout(() => setToast(null), 3200);
-                      }}
-                      className="h-9 flex-1 rounded-full bg-white text-xs font-semibold text-zinc-950"
+                      onClick={() => setPreviewWorkout(w)}
+                      className="inline-flex h-9 items-center justify-center gap-1 rounded-lg border border-white/10 bg-[#060607] px-2 text-[11px] font-semibold text-zinc-200 transition hover:border-white/25 hover:text-white"
                     >
-                      Confirmar envío
+                      <Eye className="h-3.5 w-3.5 text-emerald-400" />
+                      Ver visual
                     </button>
                     <button
                       type="button"
-                      onClick={() => setQuickAssignTemplateId(null)}
-                      className="h-9 rounded-full border border-white/10 px-3 text-xs text-zinc-400"
+                      disabled={exportingPdfId === w.id}
+                      onClick={() => handleExportRoutinePdf(w)}
+                      className="inline-flex h-9 items-center justify-center gap-1 rounded-lg border border-white/10 bg-[#060607] px-2 text-[11px] font-semibold text-zinc-200 transition hover:border-white/25 hover:text-white disabled:opacity-50"
                     >
-                      Cancelar
+                      <FileDown className="h-3.5 w-3.5 text-emerald-400" />
+                      {exportingPdfId === w.id ? "PDF..." : "PDF Fotos"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleShareRoutineWhatsApp(w)}
+                      className="inline-flex h-9 items-center justify-center gap-1 rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-2 text-[11px] font-semibold text-emerald-300 transition hover:bg-emerald-500/20"
+                    >
+                      <MessageCircle className="h-3.5 w-3.5" />
+                      WhatsApp
                     </button>
                   </div>
                 </div>
-              ) : (
-                <button
-                  type="button"
-                  disabled={activeStudents.length === 0}
-                  onClick={() => {
-                    setQuickAssignStudentId(activeStudents[0]?.student_id || "");
-                    setQuickAssignTemplateId(w.id);
-                  }}
-                  className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-full bg-white text-xs font-semibold text-zinc-950 transition hover:bg-zinc-200 disabled:opacity-40"
-                >
-                  <Send className="h-3.5 w-3.5" />
-                  Asignar a un alumno
-                </button>
-              )}
-            </div>
-          ))}
+
+                {quickAssignTemplateId === w.id ? (
+                  <div className="space-y-2.5 rounded-xl border border-white/10 bg-[#060607] p-3">
+                    <select
+                      value={quickAssignStudentId}
+                      onChange={(e) => setQuickAssignStudentId(e.target.value)}
+                      className="min-h-[40px] w-full rounded-lg border border-white/10 bg-[#0e0f12] px-3 text-xs text-white"
+                    >
+                      {activeStudents.map((s) => (
+                        <option key={s.id} value={s.student_id!}>
+                          {s.invited_name}
+                        </option>
+                      ))}
+                    </select>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!quickAssignStudentId) return;
+                          assignWorkoutToStudent(w.id, quickAssignStudentId);
+                          setQuickAssignTemplateId(null);
+                          setToast(`Rutina "${w.title}" asignada al alumno.`);
+                          setTimeout(() => setToast(null), 3200);
+                        }}
+                        className="h-9 flex-1 rounded-full bg-white text-xs font-semibold text-zinc-950"
+                      >
+                        Confirmar envío
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setQuickAssignTemplateId(null)}
+                        className="h-9 rounded-full border border-white/10 px-3 text-xs text-zinc-400"
+                      >
+                        Cancelar
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={activeStudents.length === 0}
+                    onClick={() => {
+                      setQuickAssignStudentId(activeStudents[0]?.student_id || "");
+                      setQuickAssignTemplateId(w.id);
+                    }}
+                    className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-full bg-white text-xs font-semibold text-zinc-950 transition hover:bg-zinc-200 disabled:opacity-40"
+                  >
+                    <Send className="h-3.5 w-3.5" />
+                    Asignar a un alumno
+                  </button>
+                )}
+              </div>
+            );
+          })}
           {workouts.length === 0 && (
             <div className="col-span-full rounded-xl border border-white/[0.08] bg-[#0e0f12] py-12 text-center text-sm text-zinc-500">
               Aún no tienes rutinas guardadas. Selecciona ejercicios en el Catálogo para crear tu primera rutina.
@@ -1039,13 +1361,15 @@ export default function CoachWorkoutsPage() {
       )}
 
       {/* Floating Sticky Action Bar (Mobile & Desktop) when exercises are selected */}
-      {viewTab === "catalog" && draftExercises.length > 0 && !builderModalOpen && (
+      {viewTab === "catalog" && totalDraftExercises > 0 && !builderModalOpen && (
         <div className="fixed inset-x-4 bottom-24 z-40 mx-auto flex max-w-md items-center justify-between gap-3 rounded-full border border-emerald-500/40 bg-[#0e0f12]/95 py-2 pl-4 pr-2 shadow-2xl backdrop-blur-xl lg:bottom-6">
           <div className="flex items-center gap-2 text-xs font-medium text-white">
             <span className="flex h-6 min-w-6 items-center justify-center rounded-full bg-emerald-400 px-1.5 text-[11px] font-bold text-zinc-950">
-              {draftExercises.length}
+              {totalDraftExercises}
             </span>
-            <span className="truncate">ejercicio(s) listos</span>
+            <span className="truncate">
+              ejerc. en {draftDays.length} día(s)
+            </span>
           </div>
           <button
             type="button"
@@ -1075,10 +1399,10 @@ export default function CoachWorkoutsPage() {
             <div className="flex items-center justify-between border-b border-white/[0.08] px-5 py-4">
               <div>
                 <h2 className="text-base font-semibold text-white">
-                  Asignar Rutina ({draftExercises.length} ejerc.)
+                  Asignar Rutina ({totalDraftExercises} ejerc. · {draftDays.length} día(s))
                 </h2>
                 <p className="text-[11px] text-zinc-400">
-                  Elige alumno o guarda como plantilla reutilizable.
+                  Organiza días, series, descansos y notas técnicas.
                 </p>
               </div>
               <button
@@ -1099,7 +1423,7 @@ export default function CoachWorkoutsPage() {
               <button
                 type="submit"
                 disabled={
-                  draftExercises.length === 0 ||
+                  totalDraftExercises === 0 ||
                   (!saveAsTemplate && activeStudents.length === 0)
                 }
                 className="min-h-[46px] w-full rounded-xl bg-white text-sm font-bold text-zinc-950 transition hover:bg-zinc-200 active:scale-[0.98] disabled:opacity-40"
@@ -1115,6 +1439,139 @@ export default function CoachWorkoutsPage() {
         </div>
       )}
 
+      {/* Modal de Vista Previa Visual de Rutina (Coach) */}
+      {previewWorkout && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Vista previa visual de rutina"
+          onClick={() => setPreviewWorkout(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-3 backdrop-blur-sm sm:p-5"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#0e0f12] shadow-2xl"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] px-5 py-4">
+              <div className="min-w-0">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-400">
+                  Vista Previa Visual · {previewWorkout.days.length} día(s)
+                </span>
+                <h2 className="truncate text-lg font-bold text-white">
+                  {previewWorkout.title}
+                </h2>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={exportingPdfId === previewWorkout.id}
+                  onClick={() => handleExportRoutinePdf(previewWorkout)}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-white px-3 text-xs font-bold text-zinc-950 hover:bg-zinc-200 disabled:opacity-50"
+                >
+                  <FileDown className="h-3.5 w-3.5" />
+                  {exportingPdfId === previewWorkout.id ? "Generando..." : "PDF con Fotos"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleShareRoutineWhatsApp(previewWorkout)}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3 text-xs font-bold text-emerald-300 hover:bg-emerald-500/25"
+                >
+                  <MessageCircle className="h-3.5 w-3.5" />
+                  WhatsApp
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPreviewWorkout(null)}
+                  aria-label="Cerrar vista previa"
+                  className="flex h-9 w-9 items-center justify-center rounded-lg text-zinc-400 hover:bg-white/[0.06] hover:text-white"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+            </div>
+
+            <div className="flex-1 space-y-5 overflow-y-auto p-5">
+              {previewWorkout.description && (
+                <p className="rounded-xl border border-white/[0.08] bg-[#060607] p-3 text-xs text-zinc-300">
+                  {previewWorkout.description}
+                </p>
+              )}
+
+              {previewWorkout.days.map((day) => (
+                <div
+                  key={day.id}
+                  className="space-y-3 rounded-xl border border-white/[0.08] bg-[#060607] p-4"
+                >
+                  <div className="flex items-center justify-between gap-2 border-b border-white/[0.06] pb-2.5">
+                    <div>
+                      <h3 className="text-sm font-bold text-white">
+                        Día {day.day_number}: {day.title}
+                      </h3>
+                      {day.focus_area && (
+                        <p className="text-[11px] text-emerald-400">
+                          Enfoque: {day.focus_area}
+                        </p>
+                      )}
+                    </div>
+                    <span className="rounded-md bg-white/[0.06] px-2.5 py-1 text-[11px] font-semibold text-zinc-300">
+                      {day.exercises.length} ejercicios
+                    </span>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    {day.exercises.map((ex, idx) => (
+                      <div
+                        key={ex.id}
+                        className="flex items-start gap-3 rounded-xl border border-white/[0.06] bg-[#0e0f12] p-3"
+                      >
+                        <ExerciseVisualDemo
+                          name={ex.name}
+                          gender={previewGender}
+                          frames={ex.frames}
+                          frameIntervalMs={ex.frame_interval_ms}
+                          mediaUrl={ex.media_url}
+                          mediaType={ex.media_type}
+                          primaryMuscles={ex.primary_muscles}
+                          secondaryMuscles={ex.secondary_muscles}
+                          instructions={ex.instructions}
+                          compact
+                        />
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-xs font-bold text-white">
+                              {idx + 1}. {ex.name}
+                            </span>
+                            <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">
+                              {ex.muscle_group}
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap gap-2 text-[11px] text-zinc-300">
+                            <span className="font-bold text-white">
+                              {ex.sets} × {ex.reps}
+                            </span>
+                            <span>· Descanso {ex.rest_seconds}s</span>
+                            {ex.target_weight_or_rpe && (
+                              <span className="text-emerald-300">
+                                · {ex.target_weight_or_rpe}
+                              </span>
+                            )}
+                          </div>
+                          {ex.coach_notes && (
+                            <p className="text-[11px] text-amber-200/90">
+                              Nota técnica: {ex.coach_notes}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
       {viewTab === "catalog" && (
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* LEFT: Visual Anatomical Exercise Catalog */}
@@ -1125,7 +1582,7 @@ export default function CoachWorkoutsPage() {
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Buscar en español o inglés (ej. squat, pecho, remo)..."
+              placeholder="Busca como en el gym (ej. press inclinado, pájaros, copa, predicador, costurera, remo t)..."
               className="w-full rounded-xl border border-white/[0.08] bg-[#0e0f12] py-2.5 pl-9 pr-9 text-xs text-white outline-none transition focus:border-emerald-500/60"
             />
             {search && (
@@ -1282,7 +1739,7 @@ export default function CoachWorkoutsPage() {
               Armar y Asignar Rutina
             </h2>
             <span className="rounded-md bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-bold text-emerald-300">
-              {draftExercises.length} ejerc.
+              {totalDraftExercises} ejerc. · {draftDays.length} día(s)
             </span>
           </div>
 
@@ -1291,7 +1748,7 @@ export default function CoachWorkoutsPage() {
           <button
             type="submit"
             disabled={
-              draftExercises.length === 0 ||
+              totalDraftExercises === 0 ||
               (!saveAsTemplate && activeStudents.length === 0)
             }
             className="min-h-[46px] w-full rounded-xl bg-white py-3 text-sm font-bold text-zinc-950 transition hover:bg-zinc-200 active:scale-[0.98] disabled:opacity-40"
