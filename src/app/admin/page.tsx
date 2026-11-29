@@ -483,12 +483,12 @@ export default function AdminDashboardPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#060607] text-zinc-100">
+    <div className="min-h-screen w-full overflow-x-clip bg-[#060607] text-zinc-100">
       {/* Admin Topbar */}
       <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-[#060607]/90 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-3">
-            <Link href="/" className="flex items-center gap-2">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-4 sm:px-6 lg:px-8">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <Link href="/" className="flex shrink-0 items-center gap-2">
               <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-zinc-950">
                 <Dumbbell className="h-4 w-4 stroke-[2.25]" />
               </span>
@@ -496,18 +496,19 @@ export default function AdminDashboardPage() {
                 MiGym<span className="text-emerald-400">Brou</span>
               </span>
             </Link>
-            <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-400">
+            <span className="shrink-0 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-emerald-400">
               Admin
             </span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             {!isDemoMode && (
               <button
                 type="button"
                 onClick={loadAdminData}
                 disabled={loading}
-                className="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/10 px-3 text-xs font-medium text-zinc-300 transition hover:border-white/25 hover:text-white"
+                aria-label="Actualizar datos"
+                className="inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-white/10 px-3 text-xs font-medium text-zinc-300 transition hover:border-white/25 hover:text-white"
               >
                 <RefreshCw
                   className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`}
@@ -517,7 +518,7 @@ export default function AdminDashboardPage() {
             )}
             <Link
               href="/"
-              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/10 px-3.5 text-xs font-medium text-zinc-300 transition hover:border-white/25 hover:text-white"
+              className="inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-white/10 px-3 text-xs font-medium text-zinc-300 transition hover:border-white/25 hover:text-white"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               Salir
@@ -531,10 +532,10 @@ export default function AdminDashboardPage() {
           <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-400">
             Moderación y Seguridad
           </p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-[-0.03em] text-white sm:text-3xl">
+          <h1 className="mt-1 text-xl font-bold tracking-tight text-white sm:text-2xl">
             Panel de Administración
           </h1>
-          <p className="mt-1 text-xs text-zinc-400 sm:text-sm">
+          <p className="mt-1 text-xs leading-relaxed text-zinc-400 sm:text-sm">
             Verificación de coaches y diplomas, gestión de reportes y sanciones graduadas.
           </p>
         </div>

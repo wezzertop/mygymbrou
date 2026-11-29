@@ -19,6 +19,7 @@ import { getDaysRemaining, useApp } from "@/context/AppContext";
 import { getSaasPlanById } from "@/lib/saas-plans";
 import { DynamicBannerHeader } from "@/components/DynamicBannerHeader";
 import { FreeTierAdSlot } from "@/components/FreeTierAdSlot";
+import { Button, ResponsiveModal, UI_INPUT } from "@/components/ui";
 
 type RosterFilter = "all" | "active" | "expiring" | "expired" | "pending";
 type QuickModal = "workout" | "diet" | "renew" | null;
@@ -491,116 +492,106 @@ export default function CoachDashboardPage() {
       </div>
 
       {/* Quick Action Modal */}
-      {quickModal && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          onClick={() => setQuickModal(null)}
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 p-3 backdrop-blur-sm sm:items-center sm:p-4"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-xl border border-white/10 bg-[#0e0f12] p-5 shadow-2xl sm:p-6"
+      <ResponsiveModal
+        open={Boolean(quickModal)}
+        onClose={() => setQuickModal(null)}
+        title={
+          quickModal === "workout"
+            ? "Asignar Rutina Rápida"
+            : quickModal === "diet"
+            ? "Actualizar Dieta Rápida"
+            : "Renovar Plan de Alumno"
+        }
+        maxWidthClass="sm:max-w-md"
+        fullScreenMobile={false}
+        footer={
+          <Button
+            type="submit"
+            form="coach-quick-action-form"
+            variant="primary"
+            size="lg"
+            fullWidth
           >
-            <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-lg font-semibold tracking-tight text-white">
-                {quickModal === "workout"
-                  ? "Asignar Rutina Rápida"
-                  : quickModal === "diet"
-                  ? "Actualizar Dieta Rápida"
-                  : "Renovar Plan de Alumno"}
-              </h2>
-              <button
-                type="button"
-                onClick={() => setQuickModal(null)}
-                aria-label="Cerrar"
-                className="flex h-9 w-9 items-center justify-center rounded-full text-zinc-400 hover:bg-white/[0.06] hover:text-white"
+            Confirmar y notificar
+          </Button>
+        }
+      >
+        <form
+          id="coach-quick-action-form"
+          onSubmit={handleQuickActionSubmit}
+          className="space-y-4"
+        >
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+              Selecciona el alumno
+            </label>
+            {quickModal === "renew" ? (
+              <select
+                required
+                value={targetRelationId}
+                onChange={(e) => setTargetRelationId(e.target.value)}
+                className={UI_INPUT.select}
               >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleQuickActionSubmit} className="space-y-4">
-              <div>
-                <label className="mb-1.5 block text-xs font-medium text-zinc-400">
-                  Selecciona el alumno
-                </label>
-                {quickModal === "renew" ? (
-                  <select
-                    required
-                    value={targetRelationId}
-                    onChange={(e) => setTargetRelationId(e.target.value)}
-                    className="min-h-[44px] w-full rounded-xl border border-white/10 bg-[#060607] px-3 text-white outline-none focus:border-emerald-500/60"
-                  >
-                    {students.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.invited_name} ({s.subscription_plan_name})
-                      </option>
-                    ))}
-                  </select>
-                ) : (
-                  <select
-                    required
-                    value={targetStudentId}
-                    onChange={(e) => setTargetStudentId(e.target.value)}
-                    className="min-h-[44px] w-full rounded-xl border border-white/10 bg-[#060607] px-3 text-white outline-none focus:border-emerald-500/60"
-                  >
-                    {activeStudents
-                      .filter((s) => s.student_id)
-                      .map((s) => (
-                        <option key={s.id} value={s.student_id!}>
-                          {s.invited_name}
-                        </option>
-                      ))}
-                  </select>
-                )}
-              </div>
-
-              <div>
-                <label className="mb-1.5 block text-xs font-medium text-zinc-400">
-                  {quickModal === "workout"
-                    ? "Plantilla de rutina"
-                    : quickModal === "diet"
-                    ? "Plantilla nutricional"
-                    : "Plan de suscripción a renovar"}
-                </label>
-                <select
-                  required
-                  value={selectedTemplateId}
-                  onChange={(e) => setSelectedTemplateId(e.target.value)}
-                  className="min-h-[44px] w-full rounded-xl border border-white/10 bg-[#060607] px-3 text-white outline-none focus:border-emerald-500/60"
-                >
-                  {quickModal === "workout" &&
-                    workouts.map((w) => (
-                      <option key={w.id} value={w.id}>
-                        {w.title} ({w.days.length} días)
-                      </option>
-                    ))}
-                  {quickModal === "diet" &&
-                    nutritionPlans.map((n) => (
-                      <option key={n.id} value={n.id}>
-                        {n.title} ({n.daily_calories} kcal)
-                      </option>
-                    ))}
-                  {quickModal === "renew" &&
-                    subscriptionPlans.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name} — ${p.price} MXN / {p.duration_days} días
-                      </option>
-                    ))}
-                </select>
-              </div>
-
-              <button
-                type="submit"
-                className="h-12 w-full rounded-full bg-white text-sm font-semibold text-zinc-950 transition hover:bg-zinc-200"
+                {students.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.invited_name} ({s.subscription_plan_name})
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <select
+                required
+                value={targetStudentId}
+                onChange={(e) => setTargetStudentId(e.target.value)}
+                className={UI_INPUT.select}
               >
-                Confirmar y notificar
-              </button>
-            </form>
+                {activeStudents
+                  .filter((s) => s.student_id)
+                  .map((s) => (
+                    <option key={s.id} value={s.student_id!}>
+                      {s.invited_name}
+                    </option>
+                  ))}
+              </select>
+            )}
           </div>
-        </div>
-      )}
+
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+              {quickModal === "workout"
+                ? "Plantilla de rutina"
+                : quickModal === "diet"
+                ? "Plantilla nutricional"
+                : "Plan de suscripción a renovar"}
+            </label>
+            <select
+              required
+              value={selectedTemplateId}
+              onChange={(e) => setSelectedTemplateId(e.target.value)}
+              className={UI_INPUT.select}
+            >
+              {quickModal === "workout" &&
+                workouts.map((w) => (
+                  <option key={w.id} value={w.id}>
+                    {w.title} ({w.days.length} días)
+                  </option>
+                ))}
+              {quickModal === "diet" &&
+                nutritionPlans.map((n) => (
+                  <option key={n.id} value={n.id}>
+                    {n.title} ({n.daily_calories} kcal)
+                  </option>
+                ))}
+              {quickModal === "renew" &&
+                subscriptionPlans.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} — ${p.price} MXN / {p.duration_days} días
+                  </option>
+                ))}
+            </select>
+          </div>
+        </form>
+      </ResponsiveModal>
 
       {/* Global FAB is now rendered in CoachShell across high-impact coach sections */}
     </div>

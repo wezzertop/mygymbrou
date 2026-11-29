@@ -434,7 +434,7 @@ export function CoachShell({ children }: { children: React.ReactNode }) {
           aria-label="Navegación Coach"
           className="fixed inset-x-0 bottom-0 z-40 border-t border-white/[0.08] bg-[#09090b]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden"
         >
-          <div className="mx-auto grid max-w-lg grid-cols-5 px-1 py-1.5">
+          <div className="mx-auto grid max-w-lg grid-cols-5 px-1.5 py-1.5">
             {COACH_NAV.map((item) => {
               const Icon = item.icon;
               const active = isActive(item.href, item.exact);
@@ -449,23 +449,25 @@ export function CoachShell({ children }: { children: React.ReactNode }) {
                   key={item.href}
                   href={item.href}
                   aria-current={active ? "page" : undefined}
-                  className={`relative flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-[10px] font-medium transition ${
-                    active ? "text-white" : "text-zinc-500 hover:text-zinc-200"
+                  className={`relative flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-[11px] font-medium transition ${
+                    active
+                      ? "bg-white/[0.06] text-white"
+                      : "text-zinc-500 hover:text-zinc-200"
                   }`}
                 >
-                  <div className="relative p-1">
+                  <div className="relative p-0.5">
                     <Icon
                       className={`h-5 w-5 ${
                         active ? "text-emerald-400" : "text-zinc-500"
                       }`}
                     />
                     {badgeCount > 0 && (
-                      <span className="absolute -right-1 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-emerald-500 px-1 text-[9px] font-bold text-zinc-950">
+                      <span className="absolute -right-1.5 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-emerald-500 px-1 text-[10px] font-bold text-zinc-950">
                         {badgeCount}
                       </span>
                     )}
                   </div>
-                  <span className="truncate">{item.label}</span>
+                  <span className="truncate leading-tight">{item.label}</span>
                 </Link>
               );
             })}

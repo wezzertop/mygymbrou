@@ -77,8 +77,16 @@
   padding-top: env(safe-area-inset-top, 0px);
 }
 
+.pb-safe {
+  padding-bottom: max(0.875rem, env(safe-area-inset-bottom, 0px));
+}
+
 .pb-safe-nav {
-  padding-bottom: calc(5.75rem + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(7rem + env(safe-area-inset-bottom, 0px));
+}
+
+.bottom-above-nav {
+  bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
 }
 
 /* Clean horizontal pill scrollers on mobile */

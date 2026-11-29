@@ -41,6 +41,12 @@ import {
   WorkoutExercise,
   WorkoutPlan,
 } from "@/types/database";
+import {
+  Button,
+  ResponsiveModal,
+  UI_INPUT,
+  useHideCoachFab,
+} from "@/components/ui";
 
 interface DraftDay {
   id: string;
@@ -213,6 +219,12 @@ export default function CoachWorkoutsPage() {
   ]);
   const [activeDraftDayIdx, setActiveDraftDayIdx] = useState(0);
   const [dateError, setDateError] = useState<string | null>(null);
+
+  const floatingSelectionBarVisible =
+    viewTab === "catalog" &&
+    draftDays.some((d) => d.exercises.length > 0) &&
+    !builderModalOpen;
+  useHideCoachFab(floatingSelectionBarVisible);
   const [toast, setToast] = useState<string | null>(null);
   const [previewWorkout, setPreviewWorkout] = useState<WorkoutPlan | null>(null);
   const [exportingPdfId, setExportingPdfId] = useState<string | null>(null);
@@ -634,7 +646,7 @@ export default function CoachWorkoutsPage() {
       )}
 
       {/* 1. Alumno y Datos de Rutina */}
-      <div className="space-y-3 rounded-xl border border-white/[0.06] bg-[#060607]/70 p-3.5">
+      <div className="space-y-3 sm:rounded-xl sm:border sm:border-white/[0.06] sm:bg-[#060607]/70 sm:p-3.5">
         {!saveAsTemplate && (
           <div>
             <label className="mb-1.5 block text-xs font-semibold text-zinc-300">
@@ -772,21 +784,21 @@ export default function CoachWorkoutsPage() {
       </div>
 
       {/* 2. Vigencia y Días en Calendario */}
-      <div className="space-y-3.5 rounded-xl border border-white/[0.06] bg-[#060607]/70 p-3.5">
+      <div className="space-y-3.5 border-t border-white/[0.08] pt-4 sm:rounded-xl sm:border sm:border-white/[0.06] sm:bg-[#060607]/70 sm:p-3.5">
         {!saveAsTemplate && (
           <div className="space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <label className="flex items-center gap-1.5 text-xs font-semibold text-zinc-200">
                 <CalendarDays className="h-3.5 w-3.5 text-emerald-400" />
                 Vigencia en calendario
               </label>
-              <div className="flex flex-wrap gap-1">
+              <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5">
                 {DURATION_PRESETS.map((preset) => (
                   <button
                     key={preset.label}
                     type="button"
                     onClick={() => applyDurationPreset(preset.days)}
-                    className="rounded-lg border border-white/10 bg-[#0e0f12] px-2 py-1 text-[10px] font-semibold text-zinc-300 transition hover:border-emerald-500/50 hover:text-emerald-300"
+                    className="h-7 shrink-0 rounded-lg border border-white/10 bg-[#0e0f12] px-2.5 text-[11px] font-medium text-zinc-300 transition hover:border-emerald-500/50 hover:text-emerald-300"
                   >
                     {preset.label}
                   </button>
@@ -937,15 +949,15 @@ export default function CoachWorkoutsPage() {
 
       {/* 3. Notas generales del Coach */}
       <div>
-        <label className="mb-1.5 block text-xs font-medium text-zinc-400">
+        <label className="mb-1.5 block text-xs font-medium text-zinc-300">
           Indicaciones generales / Cardio / Abdomen (opcional)
         </label>
         <textarea
-          rows={2}
+          rows={3}
           value={routineDescription}
           onChange={(e) => setRoutineDescription(e.target.value)}
           placeholder="Ej. Calentar 8 min, cardio LISS 20 min al terminar, abdomen 3 circuitos..."
-          className="w-full rounded-xl border border-white/15 bg-[#060607] px-3.5 py-2.5 text-sm text-white outline-none focus:border-emerald-500/60"
+          className={UI_INPUT.textarea}
         />
       </div>
 
@@ -1379,215 +1391,186 @@ export default function CoachWorkoutsPage() {
 
       {/* Floating Sticky Action Bar (Mobile & Desktop) when exercises are selected */}
       {viewTab === "catalog" && totalDraftExercises > 0 && !builderModalOpen && (
-        <div className="fixed inset-x-4 bottom-24 z-40 mx-auto flex max-w-md items-center justify-between gap-3 rounded-full border border-emerald-500/40 bg-[#0e0f12]/95 py-2 pl-4 pr-2 shadow-2xl backdrop-blur-xl lg:bottom-6">
-          <div className="flex items-center gap-2 text-xs font-medium text-white">
-            <span className="flex h-6 min-w-6 items-center justify-center rounded-full bg-emerald-400 px-1.5 text-[11px] font-bold text-zinc-950">
+        <div className="bottom-above-nav fixed inset-x-4 z-40 mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl border border-emerald-500/40 bg-[#0e0f12]/95 px-3.5 py-2.5 shadow-2xl backdrop-blur-xl lg:bottom-6">
+          <div className="flex min-w-0 items-center gap-2 text-xs font-medium text-white">
+            <span className="flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-emerald-400 px-1.5 text-[11px] font-bold text-zinc-950">
               {totalDraftExercises}
             </span>
             <span className="truncate">
               ejerc. en {draftDays.length} día(s)
             </span>
           </div>
-          <button
-            type="button"
+          <Button
+            variant="primary"
+            size="sm"
             onClick={() => setBuilderModalOpen(true)}
-            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-white px-4 text-xs font-semibold text-zinc-950 transition hover:bg-zinc-200"
           >
             Asignar ahora
             <Send className="h-3.5 w-3.5" />
-          </button>
+          </Button>
         </div>
       )}
 
-      {/* Quick Routine Builder & Assignment Modal (Zero Scrolling Needed!) */}
-      {builderModalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Armar y asignar rutina"
-          onClick={() => setBuilderModalOpen(false)}
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 p-3 backdrop-blur-sm sm:items-center sm:p-4"
-        >
-          <form
-            onSubmit={handlePublishRoutine}
-            onClick={(e) => e.stopPropagation()}
-            className="flex max-h-[88vh] w-full max-w-lg flex-col overflow-hidden rounded-xl border border-white/10 bg-[#0e0f12] shadow-2xl"
+      {/* Quick Routine Builder & Assignment Modal (Full-Screen Mobile Sheet) */}
+      <ResponsiveModal
+        open={builderModalOpen}
+        onClose={() => setBuilderModalOpen(false)}
+        title={`Asignar Rutina (${totalDraftExercises} ejerc.)`}
+        subtitle={`${draftDays.length} día(s) · Organiza series, descansos y notas técnicas`}
+        maxWidthClass="sm:max-w-xl"
+        footer={
+          <Button
+            type="submit"
+            form="coach-routine-builder-modal-form"
+            variant="primary"
+            size="lg"
+            fullWidth
+            disabled={
+              totalDraftExercises === 0 ||
+              (!saveAsTemplate && activeStudents.length === 0)
+            }
           >
-            <div className="flex items-center justify-between border-b border-white/[0.08] px-5 py-4">
-              <div>
-                <h2 className="text-base font-semibold text-white">
-                  Asignar Rutina ({totalDraftExercises} ejerc. · {draftDays.length} día(s))
-                </h2>
-                <p className="text-[11px] text-zinc-400">
-                  Organiza días, series, descansos y notas técnicas.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setBuilderModalOpen(false)}
-                aria-label="Cerrar"
-                className="flex h-9 w-9 items-center justify-center rounded-full text-zinc-400 hover:bg-white/[0.06] hover:text-white"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            <div className="flex-1 overflow-y-auto p-4 sm:p-5">
-              {renderBuilderFields()}
-            </div>
-
-            <div className="border-t border-white/[0.08] p-4">
-              <button
-                type="submit"
-                disabled={
-                  totalDraftExercises === 0 ||
-                  (!saveAsTemplate && activeStudents.length === 0)
-                }
-                className="min-h-[46px] w-full rounded-xl bg-white text-sm font-bold text-zinc-950 transition hover:bg-zinc-200 active:scale-[0.98] disabled:opacity-40"
-              >
-                {saveAsTemplate
-                  ? "Guardar como Plantilla"
-                  : activeStudents.length === 0
-                  ? "Activa un alumno primero para publicar"
-                  : "Publicar Rutina Visual al Alumno"}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+            {saveAsTemplate
+              ? "Guardar como Plantilla"
+              : activeStudents.length === 0
+              ? "Activa un alumno primero para publicar"
+              : "Publicar Rutina al Alumno"}
+          </Button>
+        }
+      >
+        <form
+          id="coach-routine-builder-modal-form"
+          onSubmit={handlePublishRoutine}
+        >
+          {renderBuilderFields()}
+        </form>
+      </ResponsiveModal>
 
       {/* Modal de Vista Previa Visual de Rutina (Coach) */}
-      {previewWorkout && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Vista previa visual de rutina"
-          onClick={() => setPreviewWorkout(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-3 backdrop-blur-sm sm:p-5"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#0e0f12] shadow-2xl"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] px-5 py-4">
-              <div className="min-w-0">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-400">
-                  Vista Previa Visual · {previewWorkout.days.length} día(s)
+      <ResponsiveModal
+        open={Boolean(previewWorkout)}
+        onClose={() => setPreviewWorkout(null)}
+        title={previewWorkout?.title || "Vista Previa Visual"}
+        subtitle={
+          previewWorkout
+            ? `${previewWorkout.days.length} día(s) · Vista Previa Visual`
+            : undefined
+        }
+        maxWidthClass="sm:max-w-3xl"
+        footer={
+          previewWorkout ? (
+            <div className="flex items-center gap-2">
+              <Button
+                variant="primary"
+                size="md"
+                className="flex-1"
+                disabled={exportingPdfId === previewWorkout.id}
+                onClick={() => handleExportRoutinePdf(previewWorkout)}
+              >
+                <FileDown className="h-4 w-4" />
+                <span className="sm:hidden">
+                  {exportingPdfId === previewWorkout.id ? "Generando..." : "PDF"}
                 </span>
-                <h2 className="truncate text-lg font-bold text-white">
-                  {previewWorkout.title}
-                </h2>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  disabled={exportingPdfId === previewWorkout.id}
-                  onClick={() => handleExportRoutinePdf(previewWorkout)}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-white px-3 text-xs font-bold text-zinc-950 hover:bg-zinc-200 disabled:opacity-50"
-                >
-                  <FileDown className="h-3.5 w-3.5" />
-                  {exportingPdfId === previewWorkout.id ? "Generando..." : "PDF con Fotos"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleShareRoutineWhatsApp(previewWorkout)}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3 text-xs font-bold text-emerald-300 hover:bg-emerald-500/25"
-                >
-                  <MessageCircle className="h-3.5 w-3.5" />
-                  WhatsApp
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPreviewWorkout(null)}
-                  aria-label="Cerrar vista previa"
-                  className="flex h-9 w-9 items-center justify-center rounded-lg text-zinc-400 hover:bg-white/[0.06] hover:text-white"
-                >
-                  <X className="h-5 w-5" />
-                </button>
-              </div>
+                <span className="hidden sm:inline">
+                  {exportingPdfId === previewWorkout.id
+                    ? "Generando PDF..."
+                    : "Descargar PDF con Fotos"}
+                </span>
+              </Button>
+              <Button
+                variant="emerald"
+                size="md"
+                className="flex-1"
+                onClick={() => handleShareRoutineWhatsApp(previewWorkout)}
+              >
+                <MessageCircle className="h-4 w-4" />
+                <span>WhatsApp</span>
+              </Button>
             </div>
+          ) : undefined
+        }
+      >
+        {previewWorkout && (
+          <div className="space-y-4">
+            {previewWorkout.description && (
+              <p className="rounded-xl border border-white/[0.08] bg-[#060607] p-3 text-xs leading-relaxed text-zinc-300">
+                {previewWorkout.description}
+              </p>
+            )}
 
-            <div className="flex-1 space-y-5 overflow-y-auto p-5">
-              {previewWorkout.description && (
-                <p className="rounded-xl border border-white/[0.08] bg-[#060607] p-3 text-xs text-zinc-300">
-                  {previewWorkout.description}
-                </p>
-              )}
-
-              {previewWorkout.days.map((day) => (
-                <div
-                  key={day.id}
-                  className="space-y-3 rounded-xl border border-white/[0.08] bg-[#060607] p-4"
-                >
-                  <div className="flex items-center justify-between gap-2 border-b border-white/[0.06] pb-2.5">
-                    <div>
-                      <h3 className="text-sm font-bold text-white">
-                        Día {day.day_number}: {day.title}
-                      </h3>
-                      {day.focus_area && (
-                        <p className="text-[11px] text-emerald-400">
-                          Enfoque: {day.focus_area}
-                        </p>
-                      )}
-                    </div>
-                    <span className="rounded-md bg-white/[0.06] px-2.5 py-1 text-[11px] font-semibold text-zinc-300">
-                      {day.exercises.length} ejercicios
-                    </span>
+            {previewWorkout.days.map((day) => (
+              <div
+                key={day.id}
+                className="space-y-3 rounded-xl border border-white/[0.08] bg-[#060607] p-3.5 sm:p-4"
+              >
+                <div className="flex items-center justify-between gap-2 border-b border-white/[0.06] pb-2.5">
+                  <div className="min-w-0">
+                    <h3 className="truncate text-sm font-semibold text-white">
+                      Día {day.day_number}: {day.title}
+                    </h3>
+                    {day.focus_area && (
+                      <p className="text-xs text-emerald-400">
+                        Enfoque: {day.focus_area}
+                      </p>
+                    )}
                   </div>
+                  <span className="shrink-0 rounded-full bg-white/[0.06] px-2.5 py-0.5 text-[11px] font-medium text-zinc-300">
+                    {day.exercises.length} ejerc.
+                  </span>
+                </div>
 
-                  <div className="space-y-2.5">
-                    {day.exercises.map((ex, idx) => (
-                      <div
-                        key={ex.id}
-                        className="flex items-start gap-3 rounded-xl border border-white/[0.06] bg-[#0e0f12] p-3"
-                      >
-                        <ExerciseVisualDemo
-                          name={ex.name}
-                          gender={previewGender}
-                          frames={ex.frames}
-                          frameIntervalMs={ex.frame_interval_ms}
-                          mediaUrl={ex.media_url}
-                          mediaType={ex.media_type}
-                          primaryMuscles={ex.primary_muscles}
-                          secondaryMuscles={ex.secondary_muscles}
-                          instructions={ex.instructions}
-                          compact
-                        />
-                        <div className="min-w-0 flex-1 space-y-1">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="text-xs font-bold text-white">
-                              {idx + 1}. {ex.name}
+                <div className="space-y-2.5">
+                  {day.exercises.map((ex, idx) => (
+                    <div
+                      key={ex.id}
+                      className="flex items-start gap-3 rounded-xl border border-white/[0.06] bg-[#0e0f12] p-3"
+                    >
+                      <ExerciseVisualDemo
+                        name={ex.name}
+                        gender={previewGender}
+                        frames={ex.frames}
+                        frameIntervalMs={ex.frame_interval_ms}
+                        mediaUrl={ex.media_url}
+                        mediaType={ex.media_type}
+                        primaryMuscles={ex.primary_muscles}
+                        secondaryMuscles={ex.secondary_muscles}
+                        instructions={ex.instructions}
+                        compact
+                      />
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-xs font-bold text-white">
+                            {idx + 1}. {ex.name}
+                          </span>
+                          <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-medium text-emerald-300">
+                            {ex.muscle_group}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap gap-2 text-xs text-zinc-300">
+                          <span className="font-bold text-white">
+                            {ex.sets} × {ex.reps}
+                          </span>
+                          <span>· Descanso {ex.rest_seconds}s</span>
+                          {ex.target_weight_or_rpe && (
+                            <span className="text-emerald-300">
+                              · {ex.target_weight_or_rpe}
                             </span>
-                            <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">
-                              {ex.muscle_group}
-                            </span>
-                          </div>
-                          <div className="flex flex-wrap gap-2 text-[11px] text-zinc-300">
-                            <span className="font-bold text-white">
-                              {ex.sets} × {ex.reps}
-                            </span>
-                            <span>· Descanso {ex.rest_seconds}s</span>
-                            {ex.target_weight_or_rpe && (
-                              <span className="text-emerald-300">
-                                · {ex.target_weight_or_rpe}
-                              </span>
-                            )}
-                          </div>
-                          {ex.coach_notes && (
-                            <p className="text-[11px] text-amber-200/90">
-                              Nota técnica: {ex.coach_notes}
-                            </p>
                           )}
                         </div>
+                        {ex.coach_notes && (
+                          <p className="text-xs text-amber-200/90">
+                            Nota técnica: {ex.coach_notes}
+                          </p>
+                        )}
                       </div>
-                    ))}
-                  </div>
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
+              </div>
+            ))}
           </div>
-        </div>
-      )}
+        )}
+      </ResponsiveModal>
 
       {viewTab === "catalog" && (
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
@@ -1781,181 +1764,166 @@ export default function CoachWorkoutsPage() {
       )}
 
       {/* Custom 3-4 Frame Sequence Modal */}
-      {customModalOpen && (
-        <div
-          onClick={() => setCustomModalOpen(false)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl border border-white/[0.08] bg-[#0e0f12] p-6 shadow-2xl"
+      <ResponsiveModal
+        open={customModalOpen}
+        onClose={() => setCustomModalOpen(false)}
+        title="Secuencia de 3–4 Fotogramas"
+        subtitle="URLs de Supabase Storage o imágenes Dark UI por fase"
+        maxWidthClass="sm:max-w-lg"
+        footer={
+          <Button
+            type="submit"
+            form="custom-exercise-form"
+            variant="primary"
+            size="lg"
+            fullWidth
           >
-            <div className="mb-4 flex items-center justify-between">
-              <div>
-                <h2 className="text-base font-bold text-white">
-                  Configurar Secuencia de 3–4 Fotogramas
-                </h2>
-                <p className="text-[11px] text-zinc-400">
-                  Sube URLs de Supabase Storage o imágenes Dark UI por fase.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setCustomModalOpen(false)}
-                aria-label="Cerrar modal"
-                className="flex h-8 w-8 items-center justify-center rounded-lg text-zinc-400 transition hover:bg-white/[0.06] hover:text-white"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleCreateCustomExercise} className="space-y-3.5">
-              <div>
-                <label className="mb-1 block text-xs text-zinc-300">
-                  Nombre del ejercicio *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={customName}
-                  onChange={(e) => setCustomName(e.target.value)}
-                  placeholder="Ej. Sentadilla Hack Profunda"
-                  className="w-full rounded-xl border border-white/15 bg-[#060607] px-3 py-2 text-sm text-white"
-                />
-              </div>
-
-              <div className="grid grid-cols-3 gap-2">
-                <div>
-                  <label className="mb-1 block text-[11px] text-zinc-300">
-                    Grupo muscular
-                  </label>
-                  <select
-                    value={customGroup}
-                    onChange={(e) =>
-                      setCustomGroup(e.target.value as MuscleGroup)
-                    }
-                    className="w-full rounded-xl border border-white/15 bg-[#060607] px-2.5 py-2 text-xs text-white"
-                  >
-                    {MUSCLE_GROUPS.filter((g) => g !== "Todos").map((g) => (
-                      <option key={g} value={g}>
-                        {g}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="mb-1 block text-[11px] text-zinc-300">
-                    Variante género
-                  </label>
-                  <select
-                    value={customGenderVariant}
-                    onChange={(e) =>
-                      setCustomGenderVariant(e.target.value as Gender)
-                    }
-                    className="w-full rounded-xl border border-white/15 bg-[#060607] px-2.5 py-2 text-xs text-white"
-                  >
-                    <option value="female">Mujer</option>
-                    <option value="male">Hombre</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="mb-1 block text-[11px] text-zinc-300">
-                    Velocidad (ms)
-                  </label>
-                  <input
-                    type="number"
-                    min={450}
-                    max={1100}
-                    step={50}
-                    value={customInterval}
-                    onChange={(e) => setCustomInterval(e.target.value)}
-                    className="w-full rounded-xl border border-white/15 bg-[#060607] px-2.5 py-2 text-xs text-white"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="mb-1 block text-[11px] text-zinc-300">
-                    Músculos principales
-                  </label>
-                  <input
-                    type="text"
-                    value={customPrimaryMuscles}
-                    onChange={(e) => setCustomPrimaryMuscles(e.target.value)}
-                    className="w-full rounded-xl border border-white/15 bg-[#060607] px-3 py-2 text-xs text-white"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-[11px] text-zinc-300">
-                    Músculos secundarios
-                  </label>
-                  <input
-                    type="text"
-                    value={customSecondaryMuscles}
-                    onChange={(e) => setCustomSecondaryMuscles(e.target.value)}
-                    className="w-full rounded-xl border border-white/15 bg-[#060607] px-3 py-2 text-xs text-white"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-2 rounded-xl border border-white/[0.08] bg-[#060607] p-3">
-                <p className="text-[11px] font-bold text-emerald-400">
-                  Secuencia de Fotogramas (URLs de Supabase Storage o local)
-                </p>
-                <input
-                  type="text"
-                  value={frame1Url}
-                  onChange={(e) => setFrame1Url(e.target.value)}
-                  placeholder="Fase 1 (Inicio) — https://..."
-                  className="w-full rounded-lg border border-white/[0.08] bg-[#0e0f12] px-3 py-1.5 text-xs text-white"
-                />
-                <input
-                  type="text"
-                  value={frame2Url}
-                  onChange={(e) => setFrame2Url(e.target.value)}
-                  placeholder="Fase 2 (Ejecución) — https://..."
-                  className="w-full rounded-lg border border-white/[0.08] bg-[#0e0f12] px-3 py-1.5 text-xs text-white"
-                />
-                <input
-                  type="text"
-                  value={frame3Url}
-                  onChange={(e) => setFrame3Url(e.target.value)}
-                  placeholder="Fase 3 (Contracción máxima) — https://..."
-                  className="w-full rounded-lg border border-white/[0.08] bg-[#0e0f12] px-3 py-1.5 text-xs text-white"
-                />
-                <input
-                  type="text"
-                  value={frame4Url}
-                  onChange={(e) => setFrame4Url(e.target.value)}
-                  placeholder="Fase 4 (Retorno - opcional) — https://..."
-                  className="w-full rounded-lg border border-white/[0.08] bg-[#0e0f12] px-3 py-1.5 text-xs text-white"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs text-zinc-300">
-                  Equipo e instrucciones técnicas
-                </label>
-                <textarea
-                  rows={2}
-                  value={customInstructions}
-                  onChange={(e) => setCustomInstructions(e.target.value)}
-                  placeholder="Pasos breves de ejecución correcta..."
-                  className="w-full rounded-xl border border-white/15 bg-[#060607] p-2.5 text-xs text-white"
-                />
-              </div>
-
-              <button
-                type="submit"
-                className="w-full rounded-xl bg-white hover:bg-zinc-200 py-3 text-xs font-bold text-zinc-950"
-              >
-                Guardar Secuencia en Biblioteca
-              </button>
-            </form>
+            Guardar Secuencia en Biblioteca
+          </Button>
+        }
+      >
+        <form
+          id="custom-exercise-form"
+          onSubmit={handleCreateCustomExercise}
+          className="space-y-4"
+        >
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+              Nombre del ejercicio *
+            </label>
+            <input
+              type="text"
+              required
+              value={customName}
+              onChange={(e) => setCustomName(e.target.value)}
+              placeholder="Ej. Sentadilla Hack Profunda"
+              className={UI_INPUT.base}
+            />
           </div>
-        </div>
-      )}
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+                Grupo muscular
+              </label>
+              <select
+                value={customGroup}
+                onChange={(e) =>
+                  setCustomGroup(e.target.value as MuscleGroup)
+                }
+                className={UI_INPUT.select}
+              >
+                {MUSCLE_GROUPS.filter((g) => g !== "Todos").map((g) => (
+                  <option key={g} value={g}>
+                    {g}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+                Variante género
+              </label>
+              <select
+                value={customGenderVariant}
+                onChange={(e) =>
+                  setCustomGenderVariant(e.target.value as Gender)
+                }
+                className={UI_INPUT.select}
+              >
+                <option value="female">Mujer</option>
+                <option value="male">Hombre</option>
+              </select>
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+                Velocidad (ms)
+              </label>
+              <input
+                type="number"
+                min={450}
+                max={1100}
+                step={50}
+                value={customInterval}
+                onChange={(e) => setCustomInterval(e.target.value)}
+                className={UI_INPUT.base}
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+                Músculos principales
+              </label>
+              <input
+                type="text"
+                value={customPrimaryMuscles}
+                onChange={(e) => setCustomPrimaryMuscles(e.target.value)}
+                className={UI_INPUT.base}
+              />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+                Músculos secundarios
+              </label>
+              <input
+                type="text"
+                value={customSecondaryMuscles}
+                onChange={(e) => setCustomSecondaryMuscles(e.target.value)}
+                className={UI_INPUT.base}
+              />
+            </div>
+          </div>
+
+          <div className="space-y-2.5">
+            <p className="text-xs font-semibold text-emerald-400">
+              Secuencia de Fotogramas (URLs)
+            </p>
+            <input
+              type="text"
+              value={frame1Url}
+              onChange={(e) => setFrame1Url(e.target.value)}
+              placeholder="Fase 1 (Inicio) — https://..."
+              className={UI_INPUT.base}
+            />
+            <input
+              type="text"
+              value={frame2Url}
+              onChange={(e) => setFrame2Url(e.target.value)}
+              placeholder="Fase 2 (Ejecución) — https://..."
+              className={UI_INPUT.base}
+            />
+            <input
+              type="text"
+              value={frame3Url}
+              onChange={(e) => setFrame3Url(e.target.value)}
+              placeholder="Fase 3 (Contracción máxima) — https://..."
+              className={UI_INPUT.base}
+            />
+            <input
+              type="text"
+              value={frame4Url}
+              onChange={(e) => setFrame4Url(e.target.value)}
+              placeholder="Fase 4 (Retorno - opcional) — https://..."
+              className={UI_INPUT.base}
+            />
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+              Equipo e instrucciones técnicas
+            </label>
+            <textarea
+              rows={3}
+              value={customInstructions}
+              onChange={(e) => setCustomInstructions(e.target.value)}
+              placeholder="Pasos breves de ejecución correcta..."
+              className={UI_INPUT.textarea}
+            />
+          </div>
+        </form>
+      </ResponsiveModal>
     </div>
   );
 }

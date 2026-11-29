@@ -235,7 +235,7 @@ export default function LandingPage() {
             <div className="mt-7 flex flex-wrap items-center gap-4">
               <Link
                 href="/auth/register-coach"
-                className="inline-flex h-11 items-center gap-2 rounded-full bg-white px-6 text-xs font-semibold text-zinc-950 transition hover:bg-zinc-200 sm:text-sm"
+                className="inline-flex h-11 sm:h-12 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-white px-5 text-sm sm:text-base font-semibold text-zinc-950 transition hover:bg-zinc-200 active:scale-[0.98]"
               >
                 Crear cuenta de Coach
                 <ArrowRight className="h-4 w-4" />
@@ -286,7 +286,7 @@ export default function LandingPage() {
             <div className="mt-7 flex flex-wrap items-center gap-4">
               <Link
                 href="/student/workouts"
-                className="inline-flex h-11 items-center gap-2 rounded-lg border border-white/15 bg-white/[0.04] px-5 text-xs font-semibold text-white transition hover:border-emerald-500/40 hover:bg-white/[0.08] sm:text-sm"
+                className="inline-flex h-11 sm:h-12 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-white/15 bg-white/[0.04] px-5 text-sm font-semibold text-white transition hover:border-emerald-500/40 hover:bg-white/[0.08] active:scale-[0.98]"
               >
                 Ver Demo de Rutina
                 <ArrowRight className="h-4 w-4" />
@@ -349,14 +349,14 @@ export default function LandingPage() {
               <div className="flex flex-wrap items-center gap-3 pt-2">
                 <Link
                   href="/student"
-                  className="inline-flex h-11 items-center gap-2 rounded-lg bg-emerald-500 px-5 text-xs font-semibold text-zinc-950 transition hover:bg-emerald-400 sm:text-sm"
+                  className="inline-flex h-11 sm:h-12 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-emerald-500 px-5 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-400 active:scale-[0.98]"
                 >
                   Ver Demo App Alumno
                   <ArrowRight className="h-4 w-4" />
                 </Link>
                 <Link
                   href="/coach/students/student-1"
-                  className="inline-flex h-11 items-center gap-2 rounded-lg border border-white/15 px-5 text-xs font-medium text-zinc-200 transition hover:border-white/30 hover:text-white sm:text-sm"
+                  className="inline-flex h-11 sm:h-12 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-white/15 px-5 text-sm font-medium text-zinc-200 transition hover:border-white/30 hover:text-white active:scale-[0.98]"
                 >
                   Ver Demo Expediente 360°
                 </Link>
@@ -425,16 +425,52 @@ export default function LandingPage() {
                     </p>
                   </div>
 
-                  <div className="grid grid-cols-5 gap-1 rounded-xl border border-white/[0.06] bg-[#0a0a0c] px-2 py-2.5 text-center text-[9px] font-medium text-zinc-500">
+                  <div className="grid grid-cols-5 gap-1 rounded-xl border border-white/[0.06] bg-[#0a0a0c] px-2 py-2.5 text-center text-[10px] font-medium text-zinc-500">
                     <span className="text-emerald-400">Inicio</span>
-                    <span>Rutinas</span>
+                    <span>Rutina</span>
                     <span>Dieta</span>
-                    <span>Avances</span>
+                    <span>Progreso</span>
                     <span>Perfil</span>
                   </div>
                 </div>
               </div>
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Methodological Backing (ACSM, ISSN, NSCA, ISAK, PubMed) */}
+      <section className="border-t border-white/[0.06] bg-[#060607] py-12 sm:py-16">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+          <div className="text-center">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-400">
+              Respaldo Metodológico Basado en Evidencia
+            </p>
+            <p className="mx-auto mt-2 max-w-2xl text-xs leading-relaxed text-zinc-400 sm:text-sm">
+              Estructuras de prescripción de carga, nutrición deportiva y evaluación
+              antropométrica alineadas con referencias científicas internacionales.
+            </p>
+          </div>
+          <div className="mt-7 grid grid-cols-2 gap-3 sm:grid-cols-5">
+            {[
+              { code: "ACSM", label: "Prescripción de Ejercicio" },
+              { code: "ISSN", label: "Nutrición Deportiva" },
+              { code: "NSCA", label: "Fuerza y Acondicionamiento" },
+              { code: "ISAK", label: "Antropometría Estándar" },
+              { code: "PubMed", label: "Literatura Revisada" },
+            ].map((org) => (
+              <div
+                key={org.code}
+                className="flex flex-col items-center justify-center rounded-2xl border border-white/[0.08] bg-[#0b0c0e] px-3 py-4 text-center last:col-span-2 sm:last:col-span-1"
+              >
+                <span className="text-sm font-bold tracking-tight text-white sm:text-base">
+                  {org.code}
+                </span>
+                <span className="mt-1 text-[11px] text-zinc-400">
+                  {org.label}
+                </span>
+              </div>
+            ))}
           </div>
         </div>
       </section>
@@ -457,11 +493,11 @@ export default function LandingPage() {
             </p>
           </div>
 
-          <div className="mt-12 grid gap-5 lg:grid-cols-3">
+          <div className="mt-12 grid items-stretch gap-5 lg:grid-cols-3">
             {SAAS_PLANS_MXN.map((plan) => (
               <div
                 key={plan.id}
-                className={`relative flex flex-col rounded-xl border p-6 transition ${
+                className={`relative flex h-full flex-col rounded-2xl border p-6 transition ${
                   plan.featured
                     ? "border-emerald-500/50 bg-[#111315] shadow-[0_20px_60px_-25px_rgba(16,185,129,0.28)]"
                     : "border-white/[0.08] bg-[#0e0f12] hover:border-white/15"
@@ -529,7 +565,7 @@ export default function LandingPage() {
 
                 <Link
                   href={`/auth/register-coach?plan=${plan.id}`}
-                  className={`inline-flex h-11 items-center justify-center rounded-full px-5 text-xs font-semibold transition ${
+                  className={`inline-flex h-11 sm:h-12 w-full items-center justify-center whitespace-nowrap rounded-xl px-5 text-sm font-semibold transition active:scale-[0.98] ${
                     plan.featured
                       ? "bg-white text-zinc-950 hover:bg-zinc-200"
                       : "border border-white/15 bg-white/[0.03] text-white hover:border-white/30 hover:bg-white/[0.08]"

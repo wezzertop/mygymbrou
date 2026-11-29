@@ -31,6 +31,7 @@ import {
   SAAS_PLANS_MXN,
   SaasPlanTier,
 } from "@/lib/saas-plans";
+import { Button, ResponsiveModal, UI_INPUT } from "@/components/ui";
 
 const COACHING_LABELS: Record<CoachingMode, string> = {
   none: "Sin sesiones 1:1",
@@ -1397,147 +1398,141 @@ function CoachPlansContent() {
       )}
 
       {/* Modal: Editar Plan del Coach */}
-      {editingPlan && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Editar plan"
-          onClick={() => setEditingPlan(null)}
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 p-3 backdrop-blur-sm sm:items-center sm:p-4"
+      <ResponsiveModal
+        open={Boolean(editingPlan)}
+        onClose={() => setEditingPlan(null)}
+        title="Editar plan"
+        subtitle="Los cambios aplican a nuevas asignaciones sin afectar historial"
+        maxWidthClass="sm:max-w-md"
+        footer={
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
+              size="md"
+              className="flex-1"
+              onClick={() => setEditingPlan(null)}
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="submit"
+              form="edit-coach-plan-form"
+              variant="emerald"
+              size="md"
+              className="flex-1"
+            >
+              Guardar cambios
+            </Button>
+          </div>
+        }
+      >
+        <form
+          id="edit-coach-plan-form"
+          onSubmit={handleSaveEditPlan}
+          className="space-y-4"
         >
-          <form
-            onSubmit={handleSaveEditPlan}
-            onClick={(e) => e.stopPropagation()}
-            className="flex max-h-[88vh] w-full max-w-md flex-col overflow-hidden rounded-xl border border-white/10 bg-[#0e0f12] shadow-2xl"
-          >
-            <div className="flex items-center justify-between border-b border-white/[0.08] px-5 py-4">
-              <div>
-                <h2 className="text-base font-semibold text-white">Editar plan</h2>
-                <p className="text-[11px] text-zinc-400">
-                  Los cambios aplican a nuevas asignaciones sin afectar historial.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setEditingPlan(null)}
-                aria-label="Cerrar"
-                className="flex h-8 w-8 items-center justify-center rounded-lg text-zinc-400 hover:bg-white/[0.06] hover:text-white"
-              >
-                <X className="h-4 w-4" />
-              </button>
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+              Nombre *
+            </label>
+            <input
+              type="text"
+              required
+              value={editName}
+              onChange={(e) => setEditName(e.target.value)}
+              className={UI_INPUT.base}
+            />
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+              Descripción
+            </label>
+            <textarea
+              rows={3}
+              value={editDescription}
+              onChange={(e) => setEditDescription(e.target.value)}
+              className={UI_INPUT.textarea}
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+                Precio ($)
+              </label>
+              <input
+                type="number"
+                required
+                value={editPrice}
+                onChange={(e) => setEditPrice(e.target.value)}
+                className={UI_INPUT.base}
+              />
             </div>
-
-            <div className="flex-1 space-y-3.5 overflow-y-auto p-5">
-              <div>
-                <label className="mb-1 block text-xs text-zinc-300">Nombre *</label>
-                <input
-                  type="text"
-                  required
-                  value={editName}
-                  onChange={(e) => setEditName(e.target.value)}
-                  className="w-full rounded-xl border border-white/15 bg-[#060607] px-3 py-2.5 text-sm text-white outline-none focus:border-emerald-500"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs text-zinc-300">Descripción</label>
-                <textarea
-                  rows={2}
-                  value={editDescription}
-                  onChange={(e) => setEditDescription(e.target.value)}
-                  className="w-full rounded-xl border border-white/15 bg-[#060607] p-2.5 text-xs text-white outline-none focus:border-emerald-500"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="mb-1 block text-xs text-zinc-300">Precio ($)</label>
-                  <input
-                    type="number"
-                    required
-                    value={editPrice}
-                    onChange={(e) => setEditPrice(e.target.value)}
-                    className="w-full rounded-xl border border-white/15 bg-[#060607] px-3 py-2.5 text-sm text-white outline-none focus:border-emerald-500"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs text-zinc-300">Duración</label>
-                  <select
-                    value={editDurationDays}
-                    onChange={(e) => setEditDurationDays(e.target.value)}
-                    className="w-full rounded-xl border border-white/15 bg-[#060607] px-3 py-2.5 text-sm text-white outline-none focus:border-emerald-500"
-                  >
-                    <option value="7">7 días</option>
-                    <option value="15">15 días</option>
-                    <option value="30">30 días (Mes)</option>
-                    <option value="90">90 días (Trim.)</option>
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs text-zinc-300">Modalidad</label>
-                <select
-                  value={editCoachingMode}
-                  onChange={(e) => setEditCoachingMode(e.target.value as CoachingMode)}
-                  className="w-full rounded-xl border border-white/15 bg-[#060607] px-3 py-2.5 text-xs text-white outline-none focus:border-emerald-500"
-                >
-                  <option value="none">Sin sesiones 1:1 (Solo app)</option>
-                  <option value="intermittent">Coach Online Intermitente</option>
-                  <option value="in_person">Coach Presencial</option>
-                </select>
-              </div>
-
-              <div className="space-y-2 rounded-xl border border-white/[0.08] bg-[#060607] p-3 text-xs">
-                <p className="font-semibold text-zinc-300">Módulos incluidos:</p>
-                <label className="flex cursor-pointer items-center gap-2.5">
-                  <input
-                    type="checkbox"
-                    checked={editNutrition}
-                    onChange={(e) => setEditNutrition(e.target.checked)}
-                    className="h-4 w-4 rounded accent-emerald-500"
-                  />
-                  <span>Plan nutricional</span>
-                </label>
-                <label className="flex cursor-pointer items-center gap-2.5">
-                  <input
-                    type="checkbox"
-                    checked={editWorkouts}
-                    onChange={(e) => setEditWorkouts(e.target.checked)}
-                    className="h-4 w-4 rounded accent-emerald-500"
-                  />
-                  <span>Rutinas guiadas</span>
-                </label>
-                <label className="flex cursor-pointer items-center gap-2.5">
-                  <input
-                    type="checkbox"
-                    checked={editAssessments}
-                    onChange={(e) => setEditAssessments(e.target.checked)}
-                    className="h-4 w-4 rounded accent-emerald-500"
-                  />
-                  <span>Evaluaciones</span>
-                </label>
-              </div>
-            </div>
-
-            <div className="flex gap-2 border-t border-white/[0.08] p-4">
-              <button
-                type="button"
-                onClick={() => setEditingPlan(null)}
-                className="h-10 flex-1 rounded-xl border border-white/15 text-xs font-semibold text-zinc-300 transition hover:text-white"
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+                Duración
+              </label>
+              <select
+                value={editDurationDays}
+                onChange={(e) => setEditDurationDays(e.target.value)}
+                className={UI_INPUT.select}
               >
-                Cancelar
-              </button>
-              <button
-                type="submit"
-                className="h-10 flex-1 rounded-xl bg-emerald-500 text-xs font-bold text-[#0a0a0a] transition hover:bg-emerald-400"
-              >
-                Guardar cambios
-              </button>
+                <option value="7">7 días</option>
+                <option value="15">15 días</option>
+                <option value="30">30 días (Mes)</option>
+                <option value="90">90 días (Trim.)</option>
+              </select>
             </div>
-          </form>
-        </div>
-      )}
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+              Modalidad
+            </label>
+            <select
+              value={editCoachingMode}
+              onChange={(e) => setEditCoachingMode(e.target.value as CoachingMode)}
+              className={UI_INPUT.select}
+            >
+              <option value="none">Sin sesiones 1:1 (Solo app)</option>
+              <option value="intermittent">Coach Online Intermitente</option>
+              <option value="in_person">Coach Presencial</option>
+            </select>
+          </div>
+
+          <div className="space-y-2.5 rounded-xl border border-white/[0.08] bg-[#060607] p-3.5 text-xs">
+            <p className="font-semibold text-zinc-300">Módulos incluidos:</p>
+            <label className="flex cursor-pointer items-center gap-2.5">
+              <input
+                type="checkbox"
+                checked={editNutrition}
+                onChange={(e) => setEditNutrition(e.target.checked)}
+                className="h-4 w-4 rounded accent-emerald-500"
+              />
+              <span>Plan nutricional</span>
+            </label>
+            <label className="flex cursor-pointer items-center gap-2.5">
+              <input
+                type="checkbox"
+                checked={editWorkouts}
+                onChange={(e) => setEditWorkouts(e.target.checked)}
+                className="h-4 w-4 rounded accent-emerald-500"
+              />
+              <span>Rutinas guiadas</span>
+            </label>
+            <label className="flex cursor-pointer items-center gap-2.5">
+              <input
+                type="checkbox"
+                checked={editAssessments}
+                onChange={(e) => setEditAssessments(e.target.checked)}
+                className="h-4 w-4 rounded accent-emerald-500"
+              />
+              <span>Evaluaciones</span>
+            </label>
+          </div>
+        </form>
+      </ResponsiveModal>
     </div>
   );
 }

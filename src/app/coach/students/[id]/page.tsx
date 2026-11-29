@@ -43,6 +43,7 @@ import {
   PdfExportSection,
 } from "@/lib/pdf-export";
 import { StudentClinicalRecordTab } from "@/components/StudentClinicalRecordTab";
+import { Button, IconButton, ResponsiveModal, UI_INPUT, buttonClasses } from "@/components/ui";
 
 type TabKey = "clinical" | "assessment" | "workout" | "diet" | "subscription";
 
@@ -411,256 +412,208 @@ export default function Student360Page() {
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="emerald"
+              size="sm"
+              tooltip="Generar reportes PDF y compartir"
               onClick={() => setExportModalOpen(true)}
-              className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-[#00FF90]/45 bg-[#00FF90]/15 px-3.5 py-2.5 text-xs font-bold text-[#00FF90] transition hover:bg-[#00FF90] hover:text-zinc-950 active:scale-[0.98]"
             >
               <FileText className="h-4 w-4" />
-              Generar Reportes
-            </button>
+              <span className="sm:hidden">PDF</span>
+              <span className="hidden sm:inline">Reportes PDF</span>
+            </Button>
             <Link
               href={`/coach/agenda?student=${studentId}`}
-              className="inline-flex min-h-[40px] items-center justify-center gap-2 rounded-xl border border-white/15 bg-[#060607] px-4 py-2.5 text-xs font-bold text-zinc-200 transition hover:border-white/25 hover:text-white active:scale-[0.98]"
+              className={buttonClasses({ variant: "secondary", size: "sm" })}
             >
               <Calendar className="h-4 w-4 text-emerald-400" />
-              Agendar Cita
+              <span className="sm:hidden">Cita</span>
+              <span className="hidden sm:inline">Agendar Cita</span>
             </Link>
-            <button
-              type="button"
+            <Button
+              variant="primary"
+              size="sm"
               onClick={() => {
                 setActiveTab("assessment");
                 setShowNewForm(true);
               }}
-              className="inline-flex min-h-[40px] items-center justify-center gap-2 rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-zinc-950 transition hover:bg-zinc-200 active:scale-[0.98]"
             >
               <Plus className="h-4 w-4" />
-              Nueva Medición
-            </button>
+              <span className="sm:hidden">Medición</span>
+              <span className="hidden sm:inline">Nueva Medición</span>
+            </Button>
             {student.invite_status !== "finalizado" &&
               student.invite_status !== "inactive" && (
-                <button
-                  type="button"
+                <IconButton
+                  label="Finalizar asesoramiento"
+                  variant="danger"
+                  size="icon"
                   onClick={() => {
                     setEndReason("");
                     setEndModalOpen(true);
                   }}
-                  className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs font-semibold text-rose-300 transition hover:bg-rose-500/20"
                 >
                   <UserMinus className="h-4 w-4" />
-                  Finalizar
-                </button>
+                </IconButton>
               )}
           </div>
         </div>
 
         {/* Export PDF & Friendly Share Modal */}
-        {exportModalOpen && (
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Exportar PDF del alumno"
-            onClick={() => setExportModalOpen(false)}
-            className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 p-3 backdrop-blur-sm sm:items-center sm:p-4"
-          >
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-md space-y-4 rounded-xl border border-white/10 bg-[#0e0f12] p-5 shadow-2xl"
+        <ResponsiveModal
+          open={exportModalOpen}
+          onClose={() => setExportModalOpen(false)}
+          title="Reportes y Exportación PDF"
+          subtitle={`Reportes limpios de ${student.invited_name}`}
+          maxWidthClass="sm:max-w-md"
+          fullScreenMobile={false}
+          footer={
+            <div className="grid grid-cols-2 gap-2">
+              <Button
+                variant="emerald"
+                size="md"
+                onClick={() => handleShareFriendly(true)}
+              >
+                <Share2 className="h-4 w-4" />
+                WhatsApp
+              </Button>
+              <Button
+                variant="secondary"
+                size="md"
+                onClick={() => handleShareFriendly(false)}
+              >
+                <Share2 className="h-4 w-4 text-emerald-400" />
+                Copiar
+              </Button>
+            </div>
+          }
+        >
+          <div className="space-y-2.5">
+            <button
+              type="button"
+              onClick={() => handleExportPdf("full")}
+              className="flex w-full items-center justify-between gap-3 rounded-xl border border-emerald-500/45 bg-emerald-500/10 px-4 py-3 text-left transition hover:bg-emerald-500/20"
             >
-              <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-xs font-bold text-emerald-300">
+                  1. Reporte Integral del Expediente (PDF)
+                </p>
+                <p className="text-[11px] text-zinc-300">
+                  Ficha clínica, objetivos, comparativa antropométrica, rutina y dieta
+                </p>
+              </div>
+              <FileDown className="h-4 w-4 shrink-0 text-emerald-400" />
+            </button>
+
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => handleExportPdf("workout")}
+                className="flex items-start gap-2.5 rounded-xl border border-white/10 bg-[#060607] px-3 py-3 text-left transition hover:border-emerald-500/40"
+              >
+                <Dumbbell className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
                 <div>
-                  <h2 className="text-base font-bold text-white">
-                    Centro de Reportes y Exportación PDF
-                  </h2>
-                  <p className="mt-0.5 text-xs text-zinc-400">
-                    Consulta, imprime o descarga reportes limpios de{" "}
-                    <strong className="text-white">{student.invited_name}</strong>{" "}
-                    con identidad de MiGymBrou y tu marca de Coach.
+                  <p className="text-xs font-semibold text-white">
+                    2. Rutina de Entrenamiento
+                  </p>
+                  <p className="text-[11px] text-zinc-400">
+                    Ejercicios, series, descansos y notas
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setExportModalOpen(false)}
-                  aria-label="Cerrar"
-                  className="flex h-8 w-8 items-center justify-center rounded-lg text-zinc-400 hover:bg-white/[0.06] hover:text-white"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-
-              <div className="space-y-2">
-                <button
-                  type="button"
-                  onClick={() => handleExportPdf("full")}
-                  className="flex w-full items-center justify-between rounded-xl border border-[#00FF90]/45 bg-[#00FF90]/10 px-4 py-3 text-left transition hover:bg-[#00FF90]/20"
-                >
-                  <div>
-                    <p className="text-xs font-bold text-[#00FF90]">
-                      1. Reporte Integral del Expediente (PDF)
-                    </p>
-                    <p className="text-[11px] text-zinc-300">
-                      Ficha clínica, objetivos, comparativa antropométrica, rutina y dieta
-                    </p>
-                  </div>
-                  <FileDown className="h-4 w-4 shrink-0 text-[#00FF90]" />
-                </button>
-
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  <button
-                    type="button"
-                    onClick={() => handleExportPdf("workout")}
-                    className="flex items-start gap-2.5 rounded-xl border border-white/10 bg-[#060607] px-3 py-2.5 text-left transition hover:border-[#00FF90]/40"
-                  >
-                    <Dumbbell className="mt-0.5 h-4 w-4 shrink-0 text-[#00FF90]" />
-                    <div>
-                      <p className="text-xs font-semibold text-white">
-                        2. Rutina de Entrenamiento
-                      </p>
-                      <p className="text-[10px] text-zinc-400">
-                        Ejercicios, series, descansos y notas
-                      </p>
-                    </div>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleExportPdf("diet")}
-                    className="flex items-start gap-2.5 rounded-xl border border-white/10 bg-[#060607] px-3 py-2.5 text-left transition hover:border-[#00FF90]/40"
-                  >
-                    <Utensils className="mt-0.5 h-4 w-4 shrink-0 text-[#00FF90]" />
-                    <div>
-                      <p className="text-xs font-semibold text-white">
-                        3. Plan Nutricional / Dieta
-                      </p>
-                      <p className="text-[10px] text-zinc-400">
-                        Comidas, macros, imagen y alergias
-                      </p>
-                    </div>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleExportPdf("progress")}
-                    className="flex items-start gap-2.5 rounded-xl border border-white/10 bg-[#060607] px-3 py-2.5 text-left transition hover:border-[#00FF90]/40 sm:col-span-2"
-                  >
-                    <Activity className="mt-0.5 h-4 w-4 shrink-0 text-[#00FF90]" />
-                    <div>
-                      <p className="text-xs font-semibold text-white">
-                        4. Progreso Antropométrico
-                      </p>
-                      <p className="text-[10px] text-zinc-400">
-                        Historial, comparativa de perímetros (inicial vs. actual) y gráfica visual
-                      </p>
-                    </div>
-                  </button>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleExportPdf("diet")}
+                className="flex items-start gap-2.5 rounded-xl border border-white/10 bg-[#060607] px-3 py-3 text-left transition hover:border-emerald-500/40"
+              >
+                <Utensils className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
+                <div>
+                  <p className="text-xs font-semibold text-white">
+                    3. Plan Nutricional / Dieta
+                  </p>
+                  <p className="text-[11px] text-zinc-400">
+                    Comidas, macros, imagen y alergias
+                  </p>
                 </div>
-              </div>
-
-              <div className="border-t border-white/[0.08] pt-3">
-                <p className="mb-2 text-[11px] font-medium text-zinc-400">
-                  Compartir resumen rápido con el alumno:
-                </p>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleShareFriendly(true)}
-                    className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-emerald-500 text-xs font-bold text-[#0a0a0a] transition hover:bg-emerald-400"
-                  >
-                    <Share2 className="h-3.5 w-3.5" />
-                    WhatsApp
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleShareFriendly(false)}
-                    className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.04] text-xs font-semibold text-zinc-200 transition hover:border-white/30 hover:text-white"
-                  >
-                    <Share2 className="h-3.5 w-3.5 text-emerald-400" />
-                    Compartir / Copiar
-                  </button>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleExportPdf("progress")}
+                className="flex items-start gap-2.5 rounded-xl border border-white/10 bg-[#060607] px-3 py-3 text-left transition hover:border-emerald-500/40 sm:col-span-2"
+              >
+                <Activity className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
+                <div>
+                  <p className="text-xs font-semibold text-white">
+                    4. Progreso Antropométrico
+                  </p>
+                  <p className="text-[11px] text-zinc-400">
+                    Historial, comparativa de perímetros (inicial vs. actual) y gráfica visual
+                  </p>
                 </div>
-              </div>
+              </button>
             </div>
           </div>
-        )}
+        </ResponsiveModal>
 
         {/* Confirm End Coaching Modal */}
-        {endModalOpen && (
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Finalizar asesoramiento"
-            onClick={() => setEndModalOpen(false)}
-            className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 p-3 backdrop-blur-sm sm:items-center sm:p-4"
-          >
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-md space-y-4 rounded-xl border border-white/10 bg-[#0e0f12] p-5 shadow-2xl"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <h2 className="text-base font-bold text-white">
-                    Finalizar asesoramiento
-                  </h2>
-                  <p className="mt-1 text-xs text-zinc-400">
-                    Se cerrará el seguimiento activo con{" "}
-                    <strong className="text-white">{student.invited_name}</strong>.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setEndModalOpen(false)}
-                  aria-label="Cerrar"
-                  className="flex h-8 w-8 items-center justify-center rounded-lg text-zinc-400 hover:bg-white/[0.06] hover:text-white"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-              <div className="space-y-1.5 rounded-xl border border-emerald-500/20 bg-emerald-500/[0.06] p-3 text-xs text-zinc-300">
-                <p>
-                  • <strong className="text-emerald-400">Baja ordenada:</strong> el alumno
-                  pasa a tu historial de asesoramientos finalizados.
-                </p>
-                <p>
-                  • <strong className="text-white">Historial íntegro:</strong> el alumno
-                  conserva todas sus medidas, evaluaciones y registros en su cuenta.
-                </p>
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-medium text-zinc-300">
-                  Motivo (opcional)
-                </label>
-                <input
-                  type="text"
-                  value={endReason}
-                  onChange={(e) => setEndReason(e.target.value)}
-                  placeholder="Ej. Concluyó su objetivo, pausa temporal..."
-                  className="w-full rounded-xl border border-white/15 bg-[#060607] px-3 py-2.5 text-sm text-white outline-none focus:border-emerald-500"
-                />
-              </div>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setEndModalOpen(false)}
-                  className="h-10 flex-1 rounded-xl border border-white/15 text-xs font-semibold text-zinc-300 hover:text-white"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    endStudentCoaching(student.id, endReason);
-                    setEndModalOpen(false);
-                    showToast(
-                      "Asesoramiento finalizado correctamente."
-                    );
-                  }}
-                  className="h-10 flex-1 rounded-xl bg-rose-500 text-xs font-bold text-white hover:bg-rose-400"
-                >
-                  Confirmar baja
-                </button>
-              </div>
+        <ResponsiveModal
+          open={endModalOpen}
+          onClose={() => setEndModalOpen(false)}
+          title="Finalizar asesoramiento"
+          subtitle={`Se cerrará el seguimiento activo con ${student.invited_name}`}
+          maxWidthClass="sm:max-w-md"
+          fullScreenMobile={false}
+          footer={
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                size="md"
+                className="flex-1"
+                onClick={() => setEndModalOpen(false)}
+              >
+                Cancelar
+              </Button>
+              <Button
+                variant="danger"
+                size="md"
+                className="flex-1 !bg-rose-500 !text-white hover:!bg-rose-400"
+                onClick={() => {
+                  endStudentCoaching(student.id, endReason);
+                  setEndModalOpen(false);
+                  showToast("Asesoramiento finalizado correctamente.");
+                }}
+              >
+                Confirmar baja
+              </Button>
+            </div>
+          }
+        >
+          <div className="space-y-4">
+            <div className="space-y-1.5 rounded-xl border border-emerald-500/20 bg-emerald-500/[0.06] p-3 text-xs text-zinc-300">
+              <p>
+                • <strong className="text-emerald-400">Baja ordenada:</strong> el alumno
+                pasa a tu historial de asesoramientos finalizados.
+              </p>
+              <p>
+                • <strong className="text-white">Historial íntegro:</strong> el alumno
+                conserva todas sus medidas, evaluaciones y registros en su cuenta.
+              </p>
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+                Motivo (opcional)
+              </label>
+              <input
+                type="text"
+                value={endReason}
+                onChange={(e) => setEndReason(e.target.value)}
+                placeholder="Ej. Concluyó su objetivo, pausa temporal..."
+                className={UI_INPUT.base}
+              />
             </div>
           </div>
-        )}
+        </ResponsiveModal>
 
         {/* Identity Verification Review Panel for Coach */}
         {(student.verification_status === "pending" ||

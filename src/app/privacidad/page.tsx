@@ -31,16 +31,17 @@ export default function PrivacidadPage() {
             </span>
           </Link>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <Link
               href="/terminos"
-              className="inline-flex h-9 items-center rounded-full border border-white/10 px-3.5 text-xs font-medium text-zinc-300 transition hover:border-emerald-500/40 hover:text-emerald-400"
+              className="inline-flex h-9 items-center whitespace-nowrap rounded-xl border border-white/10 px-3 text-xs font-medium text-zinc-300 transition hover:border-emerald-500/40 hover:text-emerald-400"
             >
-              Términos y Condiciones
+              <span className="sm:hidden">Términos</span>
+              <span className="hidden sm:inline">Términos y Condiciones</span>
             </Link>
             <Link
               href="/"
-              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/10 px-3.5 text-xs font-medium text-zinc-300 transition hover:border-white/25 hover:text-white"
+              className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-xl border border-white/10 px-3 text-xs font-medium text-zinc-300 transition hover:border-white/25 hover:text-white"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               Inicio

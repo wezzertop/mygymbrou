@@ -17,6 +17,7 @@ import {
 import { getDaysRemaining, useApp } from "@/context/AppContext";
 import { ProgressCharts } from "@/components/ProgressCharts";
 import { NonIntrusiveAdBanner } from "@/components/NonIntrusiveAdBanner";
+import { Button, ResponsiveModal, UI_INPUT } from "@/components/ui";
 
 export default function StudentProgressPage() {
   const {
@@ -403,68 +404,60 @@ export default function StudentProgressPage() {
       <NonIntrusiveAdBanner slot="student_footer" />
 
       {/* Quick Check-in Modal */}
-      {checkInOpen && (
-        <div
-          onClick={() => setCheckInOpen(false)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-xl border border-white/[0.08] bg-[#0e0f12] p-6 shadow-2xl"
+      <ResponsiveModal
+        open={checkInOpen}
+        onClose={() => setCheckInOpen(false)}
+        title="Registrar Peso / Foto Semanal"
+        maxWidthClass="sm:max-w-md"
+        fullScreenMobile={false}
+        footer={
+          <Button
+            type="submit"
+            form="student-weekly-checkin-form"
+            variant="primary"
+            size="lg"
+            fullWidth
           >
-            <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-lg font-bold text-white">
-                Registrar Peso / Foto Semanal
-              </h2>
-              <button
-                type="button"
-                onClick={() => setCheckInOpen(false)}
-                aria-label="Cerrar modal"
-                className="flex h-8 w-8 items-center justify-center rounded-lg text-zinc-400 transition hover:bg-white/[0.06] hover:text-white"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-            <form onSubmit={handleQuickCheckIn} className="space-y-4">
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-zinc-300">
-                  Peso actual en ayunas (kg) *
-                </label>
-                <input
-                  type="number"
-                  step="0.1"
-                  required
-                  value={weightInput}
-                  onChange={(e) => setWeightInput(e.target.value)}
-                  placeholder={latest ? String(latest.weight_kg) : "62.0"}
-                  className="w-full rounded-xl border border-white/15 bg-[#060607] px-3.5 py-3 text-sm text-white outline-none focus:border-emerald-500"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-zinc-300">
-                  URL de foto de progreso (opcional)
-                </label>
-                <div className="relative">
-                  <Camera className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
-                  <input
-                    type="url"
-                    value={photoUrl}
-                    onChange={(e) => setPhotoUrl(e.target.value)}
-                    placeholder="https://... (URL de tu foto de progreso)"
-                    className="w-full rounded-xl border border-white/15 bg-[#060607] py-3 pl-10 pr-3.5 text-xs text-white outline-none focus:border-emerald-500"
-                  />
-                </div>
-              </div>
-              <button
-                type="submit"
-                className="w-full rounded-xl bg-white hover:bg-zinc-200 py-3.5 text-sm font-bold text-zinc-950"
-              >
-                Guardar Check-in Semanal
-              </button>
-            </form>
+            Guardar Check-in Semanal
+          </Button>
+        }
+      >
+        <form
+          id="student-weekly-checkin-form"
+          onSubmit={handleQuickCheckIn}
+          className="space-y-4"
+        >
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+              Peso actual en ayunas (kg) *
+            </label>
+            <input
+              type="number"
+              step="0.1"
+              required
+              value={weightInput}
+              onChange={(e) => setWeightInput(e.target.value)}
+              placeholder={latest ? String(latest.weight_kg) : "62.0"}
+              className={UI_INPUT.base}
+            />
           </div>
-        </div>
-      )}
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+              URL de foto de progreso (opcional)
+            </label>
+            <div className="relative">
+              <Camera className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
+              <input
+                type="url"
+                value={photoUrl}
+                onChange={(e) => setPhotoUrl(e.target.value)}
+                placeholder="https://... (URL de tu foto de progreso)"
+                className={`${UI_INPUT.base} pl-10`}
+              />
+            </div>
+          </div>
+        </form>
+      </ResponsiveModal>
     </div>
   );
 }

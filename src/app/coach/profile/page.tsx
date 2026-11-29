@@ -165,10 +165,11 @@ export default function CoachProfilePage() {
 
         <Link
           href="/coaches"
-          className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-white/15 bg-white/[0.03] px-4 text-xs font-medium text-zinc-200 transition hover:border-white/30 hover:text-white"
+          className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-white/15 bg-white/[0.04] px-3.5 text-xs font-medium text-zinc-200 transition hover:border-white/30 hover:text-white"
         >
           <ExternalLink className="h-3.5 w-3.5" />
-          Ver en Directorio
+          <span className="sm:hidden">Directorio</span>
+          <span className="hidden sm:inline">Ver en Directorio</span>
         </Link>
       </div>
 
@@ -200,9 +201,9 @@ export default function CoachProfilePage() {
               key={item.key}
               type="button"
               onClick={() => setTab(item.key)}
-              className={`inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-xs font-medium transition ${
+              className={`inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3.5 text-xs font-medium transition ${
                 active
-                  ? "bg-white text-zinc-950"
+                  ? "bg-white text-zinc-950 font-semibold"
                   : "border border-white/10 bg-[#0e0f12] text-zinc-400 hover:border-white/25 hover:text-white"
               }`}
             >

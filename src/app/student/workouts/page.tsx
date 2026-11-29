@@ -33,6 +33,7 @@ import {
   buildWhatsAppShareUrl,
   exportStudentPdf,
 } from "@/lib/pdf-export";
+import { Button, IconButton } from "@/components/ui";
 
 function StudentWorkoutsContent() {
   const searchParams = useSearchParams();
@@ -358,44 +359,48 @@ function StudentWorkoutsContent() {
   return (
     <div className="space-y-5">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
-        <div>
-          <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-400">
+        <div className="min-w-0">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">
             {activeWorkout.coach_id === studentProfile.id
               ? "Mi Plan Personal Visual"
               : "Rutina Guiada con Animación Visual"}
           </span>
-          <h1 className="text-2xl font-extrabold text-white">
+          <h1 className="text-xl font-bold tracking-tight text-white sm:text-2xl">
             {activeWorkout.title}
           </h1>
           {activeWorkout.description && (
-            <p className="mt-1 text-xs text-zinc-400">
+            <p className="mt-1 text-xs leading-relaxed text-zinc-400 sm:text-sm">
               {activeWorkout.description}
             </p>
           )}
         </div>
 
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="secondary"
+            size="sm"
             onClick={() => setPlanBuilderOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-[#0e0f12] px-3.5 py-2 text-xs font-bold text-white transition hover:border-emerald-500/40 hover:text-emerald-300"
           >
             <Plus className="h-3.5 w-3.5 text-emerald-400" />
-            Armar mi plan
-          </button>
-          <button
-            type="button"
+            <span className="sm:hidden">Crear</span>
+            <span className="hidden sm:inline">Armar mi plan</span>
+          </Button>
+          <Button
+            variant="primary"
+            size="sm"
             disabled={exportingPdf}
             onClick={handleDownloadWorkoutPdf}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-xs font-bold text-zinc-950 transition hover:bg-zinc-200 disabled:opacity-60"
           >
             <FileDown className="h-3.5 w-3.5" />
-            {exportingPdf
-              ? "Generando PDF..."
-              : "PDF con Imágenes"}
-          </button>
-          <button
-            type="button"
+            <span className="sm:hidden">{exportingPdf ? "PDF..." : "PDF"}</span>
+            <span className="hidden sm:inline">
+              {exportingPdf ? "Generando PDF..." : "PDF con Imágenes"}
+            </span>
+          </Button>
+          <IconButton
+            label={copiedLink ? "¡Enlace copiado!" : "Copiar enlace público"}
+            variant="secondary"
+            size="icon"
             onClick={() => {
               navigator.clipboard?.writeText(
                 buildPublicRoutineUrl(activeWorkout.id)
@@ -403,19 +408,17 @@ function StudentWorkoutsContent() {
               setCopiedLink(true);
               setTimeout(() => setCopiedLink(false), 2500);
             }}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-[#0e0f12] px-3.5 py-2 text-xs font-bold text-zinc-200 transition hover:border-emerald-500/40 hover:text-emerald-300"
           >
-            <Link2 className="h-3.5 w-3.5 text-emerald-400" />
-            {copiedLink ? "¡Link copiado!" : "Link público"}
-          </button>
-          <button
-            type="button"
+            <Link2 className="h-4 w-4 text-emerald-400" />
+          </IconButton>
+          <Button
+            variant="emerald"
+            size="sm"
             onClick={handleShareWorkoutWhatsApp}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3.5 py-2 text-xs font-bold text-emerald-300 transition hover:bg-emerald-500/25"
           >
             <MessageCircle className="h-3.5 w-3.5" />
-            WhatsApp
-          </button>
+            <span>WhatsApp</span>
+          </Button>
         </div>
       </div>
 

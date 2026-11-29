@@ -144,7 +144,7 @@ export default function ResetPasswordPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="h-12 w-full rounded-full bg-white text-sm font-semibold text-zinc-950 transition hover:bg-zinc-200 disabled:opacity-60"
+                className="inline-flex h-11 sm:h-12 w-full items-center justify-center rounded-xl bg-white px-5 text-sm sm:text-base font-semibold text-zinc-950 transition hover:bg-zinc-200 active:scale-[0.98] disabled:opacity-60"
               >
                 {loading ? "Guardando..." : "Actualizar Contraseña"}
               </button>

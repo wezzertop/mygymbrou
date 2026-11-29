@@ -14,6 +14,7 @@ import {
   UserCheck,
 } from "lucide-react";
 import { createClient, getAppUrl, isSupabaseConfigured } from "@/lib/supabase/client";
+import { Button, UI_INPUT, UI_TEXT } from "@/components/ui";
 
 function AuthLoginContent() {
   const router = useRouter();
@@ -140,22 +141,22 @@ function AuthLoginContent() {
           </Link>
         </div>
 
-        <div className="rounded-xl border border-white/[0.08] bg-[#0e0f12] p-6 shadow-2xl sm:p-8">
+        <div className="rounded-2xl border border-white/[0.08] bg-[#0e0f12] p-5 shadow-2xl sm:p-8">
           <div className="mb-6 text-center">
-            <h1 className="text-2xl font-semibold tracking-[-0.025em] text-white">
+            <h1 className={UI_TEXT.h1}>
               Iniciar sesión
             </h1>
-            <p className="mt-1.5 text-xs text-zinc-400 sm:text-sm">
+            <p className={`mt-1.5 ${UI_TEXT.subtitle}`}>
               Selecciona tu perfil para ingresar a la plataforma
             </p>
           </div>
 
           {/* Role Selector Tabs */}
-          <div className="mb-6 grid grid-cols-2 gap-1.5 rounded-full border border-white/[0.08] bg-[#060607] p-1">
+          <div className="mb-6 grid grid-cols-2 gap-1.5 rounded-xl border border-white/[0.08] bg-[#060607] p-1">
             <button
               type="button"
               onClick={() => handleRoleChange("coach")}
-              className={`h-9 rounded-full text-xs font-semibold transition ${
+              className={`h-9 rounded-lg text-xs font-semibold transition ${
                 role === "coach"
                   ? "bg-white text-zinc-950"
                   : "text-zinc-400 hover:text-white"
@@ -166,7 +167,7 @@ function AuthLoginContent() {
             <button
               type="button"
               onClick={() => handleRoleChange("student")}
-              className={`h-9 rounded-full text-xs font-semibold transition ${
+              className={`h-9 rounded-lg text-xs font-semibold transition ${
                 role === "student"
                   ? "bg-white text-zinc-950"
                   : "text-zinc-400 hover:text-white"
@@ -259,17 +260,19 @@ function AuthLoginContent() {
               </div>
             </div>
 
-            <button
+            <Button
               type="submit"
+              variant="emerald"
+              size="lg"
+              fullWidth
               disabled={loading}
-              className="h-12 w-full rounded-full bg-emerald-500 text-sm font-bold text-[#0a0a0a] transition hover:bg-emerald-400 disabled:opacity-60"
             >
               {loading
                 ? "Ingresando..."
                 : role === "coach"
                 ? "Entrar al Panel del Coach"
                 : "Entrar a mi App de Alumno"}
-            </button>
+            </Button>
           </form>
 
           {/* Contextual Info */}

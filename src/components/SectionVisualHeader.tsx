@@ -27,7 +27,7 @@ export function SectionVisualHeader({
   actions,
 }: SectionVisualHeaderProps) {
   return (
-    <div className="overflow-hidden rounded-xl border border-white/[0.08] bg-[#0e0f12]">
+    <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0e0f12]">
       <div className="h-32 w-full overflow-hidden bg-[#060607] sm:h-44">
         <img
           src={imageSrc}
@@ -40,7 +40,7 @@ export function SectionVisualHeader({
           <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-400">
             {eyebrow}
           </p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-[-0.03em] text-white sm:text-3xl">
+          <h1 className="mt-1 text-xl font-bold tracking-tight text-white sm:text-2xl">
             {title}
           </h1>
           {subtitle && (

@@ -179,28 +179,27 @@ export default function CoachCalendarPage() {
     <div className="space-y-6">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <h1 className="text-2xl font-extrabold text-white">
-            Calendario Operativo del Coach
+          <h1 className="text-xl font-bold tracking-tight text-white sm:text-2xl">
+            Calendario Operativo
           </h1>
-          <p className="text-sm text-zinc-400">
-            Supervisa cumplimiento de rutinas, citas y alertas de vencimiento de
-            suscripciones.
+          <p className="mt-1 text-xs leading-relaxed text-zinc-400 sm:text-sm">
+            Supervisa cumplimiento de rutinas, citas y alertas de vencimiento.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <Link
             href="/coach/agenda"
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-white/[0.08] bg-emerald-500/10 px-3.5 py-2 text-xs font-bold text-emerald-300 transition hover:bg-emerald-500/20"
+            className="inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 text-xs font-medium text-emerald-300 transition hover:bg-emerald-500/20"
           >
             <Calendar className="h-3.5 w-3.5" />
-            Agenda de Citas
+            Agenda
           </Link>
           <select
             aria-label="Filtrar por alumno"
             value={selectedStudentId}
             onChange={(e) => setSelectedStudentId(e.target.value)}
-            className="min-h-[38px] rounded-xl border border-white/[0.08] bg-[#0e0f12] px-3 py-2 text-xs font-semibold text-white outline-none focus:border-emerald-500/60"
+            className="h-9 rounded-xl border border-white/10 bg-[#0e0f12] px-3 text-xs font-medium text-white outline-none focus:border-emerald-500/60"
           >
             <option value="all">Todos los alumnos</option>
             {activeStudents.map((s) => (

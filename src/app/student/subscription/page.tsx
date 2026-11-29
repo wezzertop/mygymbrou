@@ -27,6 +27,7 @@ import {
   VerifiedPersonBadge,
 } from "@/components/VerificationBadge";
 import { DiplomaViewerModal } from "@/components/DiplomaViewerModal";
+import { Button, ResponsiveModal } from "@/components/ui";
 
 const COACHING_TEXT: Record<CoachingMode, string> = {
   none: "Seguimiento en App",
@@ -391,86 +392,82 @@ Planes Disponibles de {coachProfile.full_name}
       </section>
 
       {/* Upgrade / Renewal Modal */}
-      {selectedUpgrade && (
-        <div
-          onClick={() => setSelectedUpgrade(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-xl border border-white/[0.08] bg-[#0e0f12] p-6 shadow-2xl"
-          >
-            {requestSent ? (
-              <div className="space-y-4 py-4 text-center">
-                <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-400" />
-                <h2 className="text-lg font-bold text-white">
-                  ¡Solicitud enviada a tu Coach!
-                </h2>
-                <p className="text-xs leading-relaxed text-zinc-300">
-                  Notificamos a <strong>{coachProfile.full_name}</strong> tu
-                  interés en <strong>{selectedUpgrade.name}</strong> ($
-                  {selectedUpgrade.price} / {selectedUpgrade.duration_days}{" "}
-                  días).
+      <ResponsiveModal
+        open={Boolean(selectedUpgrade)}
+        onClose={() => setSelectedUpgrade(null)}
+        title={
+          requestSent
+            ? "¡Solicitud enviada!"
+            : selectedUpgrade
+            ? `Confirmar ${selectedUpgrade.name}`
+            : "Confirmar plan"
+        }
+        maxWidthClass="sm:max-w-md"
+        fullScreenMobile={false}
+        footer={
+          requestSent ? (
+            <Button
+              variant="emerald"
+              size="lg"
+              fullWidth
+              onClick={() => setSelectedUpgrade(null)}
+            >
+              Listo
+            </Button>
+          ) : (
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                size="md"
+                className="flex-1"
+                onClick={() => setSelectedUpgrade(null)}
+              >
+                Cancelar
+              </Button>
+              <Button
+                variant="primary"
+                size="md"
+                className="flex-1"
+                onClick={confirmUpgradeRequest}
+              >
+                Enviar Solicitud
+              </Button>
+            </div>
+          )
+        }
+      >
+        {selectedUpgrade &&
+          (requestSent ? (
+            <div className="space-y-4 py-4 text-center">
+              <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-400" />
+              <p className="text-xs leading-relaxed text-zinc-300 sm:text-sm">
+                Notificamos a <strong>{coachProfile.full_name}</strong> tu
+                interés en <strong>{selectedUpgrade.name}</strong> ($
+                {selectedUpgrade.price} / {selectedUpgrade.duration_days} días).
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <p className="text-xs leading-relaxed text-zinc-300 sm:text-sm">
+                {selectedUpgrade.description}
+              </p>
+              <div className="rounded-xl border border-white/[0.08] bg-[#060607] p-3.5 text-xs">
+                <p className="flex justify-between">
+                  <span className="text-zinc-400">Precio:</span>
+                  <span className="font-bold text-emerald-400">
+                    ${selectedUpgrade.price}
+                  </span>
                 </p>
-                <button
-                  type="button"
-                  onClick={() => setSelectedUpgrade(null)}
-                  className="min-h-[42px] w-full rounded-xl bg-emerald-500 py-3 text-xs font-bold text-zinc-950 transition hover:bg-emerald-400"
-                >
-                  Listo
-                </button>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                <div className="flex items-center justify-between gap-2">
-                  <h2 className="text-lg font-bold text-white">
-                    Confirmar {selectedUpgrade.name}
-                  </h2>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedUpgrade(null)}
-                    aria-label="Cerrar modal"
-                    className="flex h-8 w-8 items-center justify-center rounded-lg text-zinc-400 transition hover:bg-white/[0.06] hover:text-white"
-                  >
-                    <X className="h-5 w-5" />
-                  </button>
-                </div>
-                <p className="text-xs leading-relaxed text-zinc-300">
-                  {selectedUpgrade.description}
+                <p className="mt-1.5 flex justify-between">
+                  <span className="text-zinc-400">Duración:</span>
+                  <span className="font-bold text-white">
+                    {selectedUpgrade.duration_days} días
+                  </span>
                 </p>
-                <div className="rounded-xl border border-white/[0.08] bg-[#060607] p-3.5 text-xs">
-                  <p className="flex justify-between">
-                    <span className="text-zinc-400">Precio:</span>
-                    <span className="font-bold text-emerald-400">
-                      ${selectedUpgrade.price}
-                    </span>
-                  </p>
-                  <p className="mt-1 flex justify-between">
-                    <span className="text-zinc-400">Duración:</span>
-                    <span className="font-bold text-white">
-                      {selectedUpgrade.duration_days} días
-                    </span>
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={confirmUpgradeRequest}
-                  className="w-full rounded-xl bg-white hover:bg-zinc-200 py-3.5 text-xs font-bold text-zinc-950"
-                >
-                  Enviar Solicitud / Renovar
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSelectedUpgrade(null)}
-                  className="w-full rounded-xl border border-white/[0.08] py-2.5 text-xs text-zinc-400 hover:text-white"
-                >
-                  Cancelar
-                </button>
               </div>
-            )}
-          </div>
-        </div>
-      )}
+            </div>
+          ))}
+      </ResponsiveModal>
     </div>
   );
 }

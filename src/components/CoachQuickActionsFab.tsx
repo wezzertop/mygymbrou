@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -15,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
+import { subscribeFabSuppressed } from "@/components/ui";
 
 const FAB_ENABLED_PREFIXES = [
   "/coach",
@@ -29,6 +30,14 @@ export function CoachQuickActionsFab() {
   const pathname = usePathname();
   const { students } = useApp();
   const [open, setOpen] = useState(false);
+  const [suppressed, setSuppressed] = useState(false);
+
+  useEffect(() => {
+    return subscribeFabSuppressed((isSuppressed) => {
+      setSuppressed(isSuppressed);
+      if (isSuppressed) setOpen(false);
+    });
+  }, []);
 
   const isVisible = FAB_ENABLED_PREFIXES.some((prefix) =>
     prefix === "/coach"
@@ -36,7 +45,7 @@ export function CoachQuickActionsFab() {
       : pathname === prefix || pathname.startsWith(`${prefix}/`)
   );
 
-  if (!isVisible) return null;
+  if (!isVisible || suppressed) return null;
 
   const firstActiveStudentId = students.find(
     (s) => s.invite_status === "active" && s.student_id
@@ -94,7 +103,7 @@ export function CoachQuickActionsFab() {
         />
       )}
 
-      <div className="fixed bottom-24 right-4 z-40 flex flex-col items-end gap-2 lg:bottom-8 lg:right-8">
+      <div className="bottom-above-nav fixed right-4 z-40 flex flex-col items-end gap-2 lg:bottom-8 lg:right-8">
         {open && (
           <div className="flex flex-col items-end gap-2 pb-1">
             {actions.map((action) => {

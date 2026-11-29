@@ -34,6 +34,7 @@ import {
   SESSION_DURATION_OPTIONS,
 } from "@/lib/student-record-constants";
 import type { InitialMeasurementsInput } from "@/types/database";
+import { Button, ResponsiveModal, UI_INPUT } from "@/components/ui";
 
 interface InviteStudentModalProps {
   open: boolean;
@@ -519,39 +520,53 @@ export function InviteStudentModal({ open, onClose }: InviteStudentModalProps) {
   ].filter(Boolean).length;
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Invitar Alumno"
-      onClick={handleClose}
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 p-2 backdrop-blur-sm sm:items-center sm:p-4"
-    >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[92vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#0e0f12] shadow-2xl"
-      >
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-white/[0.08] px-5 py-4">
-          <div>
-            <h2 className="text-base font-extrabold text-white sm:text-lg">
-              Invitar Alumno
-            </h2>
-            <p className="mt-0.5 text-[11px] text-zinc-400">
-              Detección inteligente: usuario nuevo o cuenta existente en MiGymBrou.
-            </p>
+    <ResponsiveModal
+      open={open}
+      onClose={handleClose}
+      title="Invitar Alumno"
+      subtitle="Usuario nuevo o cuenta existente en MiGymBrou"
+      maxWidthClass="sm:max-w-xl"
+      footer={
+        inviteResult ? (
+          <div className="flex items-center gap-2">
+            <Button
+              variant="emerald"
+              size="lg"
+              fullWidth
+              onClick={() => handleCopy(inviteResult.link)}
+            >
+              {copied ? (
+                <>
+                  <Check className="h-4 w-4" />
+                  ¡Enlace copiado!
+                </>
+              ) : (
+                <>
+                  <Copy className="h-4 w-4" />
+                  Copiar enlace
+                </>
+              )}
+            </Button>
+            <Button variant="secondary" size="lg" onClick={handleClose}>
+              Listo
+            </Button>
           </div>
-          <button
-            type="button"
-            onClick={handleClose}
-            aria-label="Cerrar modal"
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-zinc-400 transition hover:bg-white/[0.06] hover:text-white"
+        ) : (
+          <Button
+            type="submit"
+            form="invite-student-form"
+            variant="emerald"
+            size="lg"
+            fullWidth
+            disabled={sending}
           >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
-
-        {/* Scrollable Body */}
-        <div className="overflow-y-auto px-5 py-4">
+            <Send className="h-4 w-4" />
+            {sending ? "Procesando..." : "Enviar Invitación"}
+          </Button>
+        )
+      }
+    >
+      <div>
           {inviteResult ? (
             <div className="space-y-4">
               <div
@@ -594,7 +609,7 @@ export function InviteStudentModal({ open, onClose }: InviteStudentModalProps) {
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-[11px] font-medium text-zinc-400">
+                <label className="text-xs font-medium text-zinc-300">
                   {inviteResult.existingUser
                     ? "Enlace directo opcional (también le llegó notificación en su campana):"
                     : "Enlace personal de activación (también enviado por correo):"}
@@ -603,52 +618,26 @@ export function InviteStudentModal({ open, onClose }: InviteStudentModalProps) {
                   <input
                     readOnly
                     value={inviteResult.link}
-                    className="w-full rounded-xl border border-white/15 bg-[#060607] px-3 py-2 text-xs text-emerald-300"
+                    className={`${UI_INPUT.base} text-emerald-300`}
                   />
-                  <button
-                    type="button"
-                    onClick={() => handleCopy(inviteResult.link)}
+                  <Button
+                    variant="secondary"
+                    size="icon-md"
+                    tooltip="Copiar enlace"
                     aria-label="Copiar enlace"
-                    className="rounded-xl border border-white/15 bg-white/[0.06] p-2 text-zinc-200 hover:bg-white/[0.12]"
+                    onClick={() => handleCopy(inviteResult.link)}
                   >
                     {copied ? (
-                      <Check className="h-4 w-4 text-[#00FF90]" />
+                      <Check className="h-4 w-4 text-emerald-400" />
                     ) : (
                       <Copy className="h-4 w-4" />
                     )}
-                  </button>
+                  </Button>
                 </div>
-              </div>
-
-              <div className="flex gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => handleCopy(inviteResult.link)}
-                  className="inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#00FF90] px-4 text-xs font-bold text-zinc-950 transition hover:bg-[#48b73d]"
-                >
-                  {copied ? (
-                    <>
-                      <Check className="h-4 w-4" />
-                      ¡Enlace copiado!
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="h-4 w-4" />
-                      Copiar enlace
-                    </>
-                  )}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleClose}
-                  className="h-11 rounded-xl border border-white/15 bg-white/[0.06] px-5 text-xs font-semibold text-white hover:bg-white/[0.12]"
-                >
-                  Listo
-                </button>
               </div>
             </div>
           ) : (
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form id="invite-student-form" onSubmit={handleSubmit} className="space-y-4">
               {inviteError && (
                 <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-300">
                   <p>{inviteError}</p>
@@ -1240,16 +1229,16 @@ export function InviteStudentModal({ open, onClose }: InviteStudentModalProps) {
                       </div>
 
                       <div>
-                        <label className="mb-1 flex items-center gap-1 text-[11px] font-medium text-zinc-400">
-                          <ClipboardList className="h-3 w-3 text-[#00FF90]" />
+                        <label className="mb-1.5 flex items-center gap-1 text-xs font-medium text-zinc-300">
+                          <ClipboardList className="h-3.5 w-3.5 text-emerald-400" />
                           Notas iniciales del Coach
                         </label>
                         <textarea
-                          rows={2}
+                          rows={3}
                           value={initialCoachNotes}
                           onChange={(e) => setInitialCoachNotes(e.target.value)}
                           placeholder="Observaciones posturales, preferencias de entrenamiento o notas de consulta..."
-                          className="w-full rounded-xl border border-white/10 bg-[#060607] px-3 py-2 text-xs text-white outline-none focus:border-[#00FF90]/50"
+                          className={UI_INPUT.textarea}
                         />
                       </div>
                     </div>
@@ -1257,25 +1246,13 @@ export function InviteStudentModal({ open, onClose }: InviteStudentModalProps) {
                 )}
               </div>
 
-              {/* Submit */}
-              <div className="flex items-center justify-between gap-2 pt-1">
-                <span className="flex items-center gap-1 text-[11px] text-zinc-500">
-                  <Sparkles className="h-3.5 w-3.5 text-[#00FF90]" />
-                  Expediente aislado multi-tenant
-                </span>
-                <button
-                  type="submit"
-                  disabled={sending}
-                  className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#00FF90] px-6 text-xs font-extrabold text-zinc-950 transition hover:bg-[#48b73d] disabled:opacity-60"
-                >
-                  <Send className="h-4 w-4" />
-                  {sending ? "Procesando..." : "Enviar Invitación"}
-                </button>
-              </div>
+              <p className="flex items-center gap-1.5 text-xs text-zinc-500">
+                <Sparkles className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                Expediente aislado multi-tenant listo para seguimiento
+              </p>
             </form>
           )}
-        </div>
       </div>
-    </div>
+    </ResponsiveModal>
   );
 }

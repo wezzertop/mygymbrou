@@ -25,6 +25,7 @@ import {
   VerifiedPersonBadge,
 } from "@/components/VerificationBadge";
 import { DiplomaViewerModal } from "@/components/DiplomaViewerModal";
+import { Button, ResponsiveModal, UI_INPUT } from "@/components/ui";
 
 export function CoachDirectoryView({
   mode = "public",
@@ -444,167 +445,161 @@ export function CoachDirectoryView({
       />
 
       {/* Coaching Request Modal */}
-      {selectedCoach && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
-          role="dialog"
-          aria-modal="true"
-          onClick={() => setSelectedCoach(null)}
-        >
-          <div
-            className="w-full max-w-lg rounded-xl border border-white/15 bg-[#060607] p-6 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="mb-4 flex items-start justify-between gap-3">
-              <div>
-                <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-400">
-                  Solicitud de Entrenamiento
-                </p>
-                <h2 className="text-lg font-extrabold text-white">
-                  Contactar a {selectedCoach.full_name}
-                </h2>
-              </div>
-              <button
-                type="button"
+      <ResponsiveModal
+        open={Boolean(selectedCoach)}
+        onClose={() => setSelectedCoach(null)}
+        title={
+          selectedCoach
+            ? `Contactar a ${selectedCoach.full_name}`
+            : "Solicitud de Entrenamiento"
+        }
+        subtitle="Solicitud de Entrenamiento"
+        maxWidthClass="sm:max-w-lg"
+        footer={
+          sentSuccess ? (
+            <Button
+              variant="emerald"
+              size="lg"
+              fullWidth
+              onClick={() => setSelectedCoach(null)}
+            >
+              Entendido
+            </Button>
+          ) : (
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                size="md"
+                className="flex-1"
                 onClick={() => setSelectedCoach(null)}
-                className="rounded-xl border border-white/[0.08] bg-[#0e0f12] p-2 text-zinc-400 hover:text-white"
               >
-                <X className="h-4 w-4" />
-              </button>
+                Cancelar
+              </Button>
+              <Button
+                type="submit"
+                form="coach-directory-inquiry-form"
+                variant="primary"
+                size="md"
+                className="flex-1"
+              >
+                <Send className="h-4 w-4" />
+                Enviar Solicitud
+              </Button>
             </div>
-
-            {sentSuccess ? (
-              <div className="space-y-4 py-4 text-center">
-                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-400">
-                  <CheckCircle2 className="h-8 w-8" />
-                </div>
-                <h3 className="text-lg font-bold text-white">
-                  ¡Solicitud enviada al Coach!
-                </h3>
-                <p className="text-xs leading-relaxed text-zinc-300">
-                  {selectedCoach.full_name} recibió tu solicitud en su panel de
-                  alumnos. Cuando la acepte, recibirás tu invitación para
-                  comenzar tu plan.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setSelectedCoach(null)}
-                  className="rounded-xl bg-emerald-500 px-5 py-2.5 text-xs font-bold text-zinc-950"
-                >
-                  Entendido
-                </button>
+          )
+        }
+      >
+        {selectedCoach &&
+          (sentSuccess ? (
+            <div className="space-y-4 py-6 text-center">
+              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-400">
+                <CheckCircle2 className="h-8 w-8" />
               </div>
-            ) : (
-              <form onSubmit={handleSendInquiry} className="space-y-3.5">
-                {mode === "student" && studentProfile.is_verified_identity && (
-                  <div className="flex items-center gap-2 rounded-xl border border-white/[0.08] bg-sky-500/10 px-3 py-2 text-xs text-sky-200">
-                    <BadgeCheck className="h-4 w-4 shrink-0 text-sky-400" />
-                    Tu solicitud incluirá tu insignia de{" "}
-                    <strong>Persona Real Verificada</strong>.
-                  </div>
-                )}
-
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div>
-                    <label className="mb-1 block text-xs font-semibold text-zinc-300">
-                      Tu nombre completo *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={reqName}
-                      onChange={(e) => setReqName(e.target.value)}
-                      placeholder="Ej. Luis Martínez"
-                      className="w-full rounded-xl border border-white/15 bg-[#060607] px-3 py-2 text-xs text-white"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-xs font-semibold text-zinc-300">
-                      Tu correo electrónico *
-                    </label>
-                    <input
-                      type="email"
-                      required
-                      value={reqEmail}
-                      onChange={(e) => setReqEmail(e.target.value)}
-                      placeholder="tu@correo.com"
-                      className="w-full rounded-xl border border-white/15 bg-[#060607] px-3 py-2 text-xs text-white"
-                    />
-                  </div>
+              <h3 className="text-base font-bold text-white sm:text-lg">
+                ¡Solicitud enviada al Coach!
+              </h3>
+              <p className="text-xs leading-relaxed text-zinc-300 sm:text-sm">
+                {selectedCoach.full_name} recibió tu solicitud en su panel de
+                alumnos. Cuando la acepte, recibirás tu invitación para
+                comenzar tu plan.
+              </p>
+            </div>
+          ) : (
+            <form
+              id="coach-directory-inquiry-form"
+              onSubmit={handleSendInquiry}
+              className="space-y-4"
+            >
+              {mode === "student" && studentProfile.is_verified_identity && (
+                <div className="flex items-center gap-2 rounded-xl border border-white/[0.08] bg-sky-500/10 px-3 py-2.5 text-xs text-sky-200">
+                  <BadgeCheck className="h-4 w-4 shrink-0 text-sky-400" />
+                  Tu solicitud incluirá tu insignia de{" "}
+                  <strong>Persona Real Verificada</strong>.
                 </div>
+              )}
 
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div>
-                    <label className="mb-1 block text-xs font-semibold text-zinc-300">
-                      Objetivo principal *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={reqGoal}
-                      onChange={(e) => setReqGoal(e.target.value)}
-                      placeholder="Ej. Ganar masa muscular"
-                      className="w-full rounded-xl border border-white/15 bg-[#060607] px-3 py-2 text-xs text-white"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-xs font-semibold text-zinc-300">
-                      Plan de interés
-                    </label>
-                    <select
-                      value={reqPlan}
-                      onChange={(e) => setReqPlan(e.target.value)}
-                      className="w-full rounded-xl border border-white/15 bg-[#060607] px-3 py-2 text-xs text-white"
-                    >
-                      {selectedCoach.plans.map((p) => (
-                        <option key={p.id} value={p.name}>
-                          {p.name} (${p.price.toLocaleString("es-MX")})
-                        </option>
-                      ))}
-                      {selectedCoach.plans.length === 0 && (
-                        <option value="Plan Personalizado">
-                          Plan Personalizado
-                        </option>
-                      )}
-                    </select>
-                  </div>
-                </div>
-
+              <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-zinc-300">
-                    Mensaje para el Coach *
+                  <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+                    Tu nombre completo *
                   </label>
-                  <textarea
-                    rows={3}
+                  <input
+                    type="text"
                     required
-                    value={reqMessage}
-                    onChange={(e) => setReqMessage(e.target.value)}
-                    placeholder="Cuéntale tu experiencia, días disponibles y qué te gustaría lograr..."
-                    className="w-full rounded-xl border border-white/15 bg-[#060607] p-3 text-xs text-white outline-none focus:border-emerald-500"
+                    value={reqName}
+                    onChange={(e) => setReqName(e.target.value)}
+                    placeholder="Ej. Luis Martínez"
+                    className={UI_INPUT.base}
                   />
                 </div>
-
-                <div className="flex justify-end gap-2 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedCoach(null)}
-                    className="rounded-xl border border-white/15 px-4 py-2 text-xs font-semibold text-zinc-300 hover:bg-white/[0.06]"
-                  >
-                    Cancelar
-                  </button>
-                  <button
-                    type="submit"
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-white hover:bg-zinc-200 px-4 py-2 text-xs font-bold text-zinc-950"
-                  >
-                    <Send className="h-3.5 w-3.5" />
-                    Enviar Solicitud
-                  </button>
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+                    Tu correo electrónico *
+                  </label>
+                  <input
+                    type="email"
+                    required
+                    value={reqEmail}
+                    onChange={(e) => setReqEmail(e.target.value)}
+                    placeholder="tu@correo.com"
+                    className={UI_INPUT.base}
+                  />
                 </div>
-              </form>
-            )}
-          </div>
-        </div>
-      )}
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+                    Objetivo principal *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={reqGoal}
+                    onChange={(e) => setReqGoal(e.target.value)}
+                    placeholder="Ej. Ganar masa muscular"
+                    className={UI_INPUT.base}
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+                    Plan de interés
+                  </label>
+                  <select
+                    value={reqPlan}
+                    onChange={(e) => setReqPlan(e.target.value)}
+                    className={UI_INPUT.select}
+                  >
+                    {selectedCoach.plans.map((p) => (
+                      <option key={p.id} value={p.name}>
+                        {p.name} (${p.price.toLocaleString("es-MX")})
+                      </option>
+                    ))}
+                    {selectedCoach.plans.length === 0 && (
+                      <option value="Plan Personalizado">
+                        Plan Personalizado
+                      </option>
+                    )}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+                  Mensaje para el Coach *
+                </label>
+                <textarea
+                  rows={4}
+                  required
+                  value={reqMessage}
+                  onChange={(e) => setReqMessage(e.target.value)}
+                  placeholder="Cuéntale tu experiencia, días disponibles y qué te gustaría lograr..."
+                  className={UI_INPUT.textarea}
+                />
+              </div>
+            </form>
+          ))}
+      </ResponsiveModal>
     </div>
   );
 }

@@ -21,6 +21,7 @@ import {
   WorkoutExercise,
   WorkoutPlan,
 } from "@/types/database";
+import { Button, IconButton, ResponsiveModal, UI_INPUT } from "@/components/ui";
 
 const MUSCLE_GROUPS: ("Todos" | MuscleGroup)[] = [
   "Todos",
@@ -230,38 +231,31 @@ export function StudentPersonalPlanBuilderModal({
   };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Armar mi plan de entrenamiento"
-      onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-3 backdrop-blur-sm sm:p-5"
+    <ResponsiveModal
+      open={open}
+      onClose={onClose}
+      title="Arma tu Rutina"
+      subtitle="Plan Visual Personal · Catálogo interactivo"
+      icon={
+        <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-400">
+          <Sparkles className="h-4 w-4" />
+        </span>
+      }
+      maxWidthClass="sm:max-w-5xl"
+      footer={
+        <Button
+          type="submit"
+          form="student-personal-plan-form"
+          variant="emerald"
+          size="lg"
+          fullWidth
+          disabled={totalExercises === 0}
+        >
+          Guardar Mi Plan ({totalExercises} ejercicios)
+        </Button>
+      }
     >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#0e0f12] shadow-2xl"
-      >
-        <div className="flex items-center justify-between gap-3 border-b border-white/[0.08] px-5 py-4">
-          <div>
-            <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-emerald-400">
-              <Sparkles className="h-3 w-3" />
-              Plan Visual Personal
-            </span>
-            <h2 className="text-base font-bold text-white sm:text-lg">
-              Arma tu Rutina de Entrenamiento
-            </h2>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Cerrar constructor"
-            className="flex h-9 w-9 items-center justify-center rounded-lg text-zinc-400 hover:bg-white/[0.06] hover:text-white"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
-
-        <div className="grid flex-1 grid-cols-1 gap-5 overflow-y-auto p-4 sm:p-5 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
           {/* LEFT: Smart Exercise Search */}
           <div className="space-y-3 lg:col-span-7">
             <div className="relative">
@@ -377,8 +371,9 @@ export function StudentPersonalPlanBuilderModal({
 
           {/* RIGHT: Plan Days & Exercises */}
           <form
+            id="student-personal-plan-form"
             onSubmit={handleSubmit}
-            className="flex flex-col justify-between space-y-4 rounded-xl border border-white/[0.08] bg-[#060607] p-4 lg:col-span-5"
+            className="flex flex-col justify-between space-y-4 sm:rounded-xl sm:border sm:border-white/[0.08] sm:bg-[#060607] sm:p-4 lg:col-span-5"
           >
             <div className="space-y-3">
               <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
@@ -571,25 +566,16 @@ export function StudentPersonalPlanBuilderModal({
                 )}
               </div>
 
-              <input
-                type="text"
+              <textarea
+                rows={2}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="Notas generales del plan (opcional)"
-                className="w-full rounded-lg border border-white/10 bg-[#0e0f12] px-3 py-2 text-xs text-white placeholder:text-zinc-500"
+                className={UI_INPUT.textarea}
               />
             </div>
-
-            <button
-              type="submit"
-              disabled={totalExercises === 0}
-              className="h-11 w-full rounded-xl bg-emerald-500 text-xs font-extrabold text-zinc-950 transition hover:bg-emerald-400 disabled:opacity-40"
-            >
-              Guardar Mi Plan Visual ({totalExercises} ejercicios)
-            </button>
           </form>
         </div>
-      </div>
-    </div>
+    </ResponsiveModal>
   );
 }

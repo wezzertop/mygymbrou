@@ -13,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { CoachCertification } from "@/types/database";
+import { ResponsiveModal, buttonClasses } from "@/components/ui";
 
 const CATEGORY_LABELS: Record<CoachCertification["category"], string> = {
   entrenamiento: "Entrenamiento",
@@ -47,94 +48,23 @@ export function DiplomaViewerModal({
     certification.file_url.startsWith("data:application/pdf");
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
-      role="dialog"
-      aria-modal="true"
-      aria-label={`Diploma: ${certification.title}`}
-      onClick={onClose}
-    >
-      <div
-        className="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-white/15 bg-[#060607] shadow-2xl shadow-cyan-950/60"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header */}
-        <div className="flex items-start justify-between gap-4 border-b border-white/[0.08] bg-[#060607] px-5 py-4">
-          <div className="min-w-0 space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold text-emerald-300">
-                <BadgeCheck className="h-3 w-3" />
-                Archivo Certificado
-              </span>
-              <span className="rounded-full border border-white/15 bg-[#0e0f12] px-2.5 py-0.5 text-[10px] font-semibold text-zinc-300">
-                {CATEGORY_LABELS[certification.category]}
-              </span>
-            </div>
-            <h2 className="truncate text-base font-extrabold text-white sm:text-lg">
-              {certification.title}
-            </h2>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-zinc-400">
-              <span className="inline-flex items-center gap-1">
-                <Building2 className="h-3.5 w-3.5 text-cyan-400" />
-                {certification.institution}
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <Calendar className="h-3.5 w-3.5 text-emerald-400" />
-                Año {certification.issue_year}
-              </span>
-              {certification.credential_id && (
-                <span className="inline-flex items-center gap-1 font-mono text-[11px] text-zinc-300">
-                  <Hash className="h-3 w-3 text-amber-400" />
-                  {certification.credential_id}
-                </span>
-              )}
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Cerrar visor"
-            className="rounded-xl border border-white/[0.08] bg-[#0e0f12] p-2 text-zinc-400 transition hover:border-slate-600 hover:text-white"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-
-        {/* Document Preview Body */}
-        <div className="flex-1 overflow-auto bg-[#060607] p-4 sm:p-6">
-          {isPdf ? (
-            <div className="space-y-3">
-              <iframe
-                src={certification.file_url}
-                title={certification.title}
-                className="h-[55vh] w-full rounded-xl border border-white/[0.08] bg-[#0e0f12]"
-              />
-              <p className="text-center text-xs text-zinc-400">
-                Si tu navegador bloquea la vista previa del PDF, usa el botón de
-                descarga o abrir en nueva pestaña.
-              </p>
-            </div>
-          ) : (
-            <div className="flex flex-col items-center justify-center">
-              <img
-                src={certification.file_url}
-                alt={certification.title}
-                className="max-h-[58vh] w-auto rounded-xl border border-white/[0.08] object-contain shadow-xl"
-              />
-            </div>
-          )}
-        </div>
-
-        {/* Footer Actions */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] bg-[#060607] px-5 py-3.5">
-          <div className="flex items-center gap-2 text-xs text-zinc-400">
-            <FileText className="h-4 w-4 text-cyan-400" />
-            <span className="max-w-[220px] truncate font-mono text-[11px] text-zinc-300 sm:max-w-xs">
+    <ResponsiveModal
+      open={Boolean(certification)}
+      onClose={onClose}
+      title={certification.title}
+      subtitle={`${certification.institution} · Año ${certification.issue_year}${
+        certification.credential_id ? ` · #${certification.credential_id}` : ""
+      }`}
+      maxWidthClass="sm:max-w-3xl"
+      footer={
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 items-center gap-2 text-xs text-zinc-400">
+            <FileText className="h-4 w-4 shrink-0 text-cyan-400" />
+            <span className="truncate font-mono text-[11px] text-zinc-300">
               {certification.file_name}
             </span>
             {coachName && (
-              <span className="hidden text-zinc-500 sm:inline">
+              <span className="hidden shrink-0 text-zinc-500 sm:inline">
                 · Coach: {coachName}
               </span>
             )}
@@ -145,7 +75,7 @@ export function DiplomaViewerModal({
               href={certification.file_url}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-[#0e0f12] px-3.5 py-2 text-xs font-semibold text-zinc-200 transition hover:border-emerald-500/50 hover:text-white"
+              className={buttonClasses({ variant: "outline", size: "sm", className: "flex-1 sm:flex-none" })}
             >
               <ExternalLink className="h-3.5 w-3.5" />
               Abrir
@@ -153,14 +83,49 @@ export function DiplomaViewerModal({
             <a
               href={certification.file_url}
               download={certification.file_name}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-white hover:bg-zinc-200 px-4 py-2 text-xs font-bold text-zinc-950 transition "
+              className={buttonClasses({ variant: "primary", size: "sm", className: "flex-1 sm:flex-none" })}
             >
               <Download className="h-3.5 w-3.5" />
-              Descargar Archivo
+              <span className="sm:hidden">Descargar</span>
+              <span className="hidden sm:inline">Descargar Archivo</span>
             </a>
           </div>
         </div>
+      }
+    >
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
+            <BadgeCheck className="h-3.5 w-3.5" />
+            Archivo Certificado
+          </span>
+          <span className="rounded-full border border-white/15 bg-white/[0.04] px-2.5 py-0.5 text-[11px] font-medium text-zinc-300">
+            {CATEGORY_LABELS[certification.category]}
+          </span>
+        </div>
+
+        {isPdf ? (
+          <div className="space-y-3">
+            <iframe
+              src={certification.file_url}
+              title={certification.title}
+              className="h-[60dvh] w-full rounded-xl border border-white/[0.08] bg-[#0e0f12]"
+            />
+            <p className="text-center text-xs text-zinc-400">
+              Si tu navegador bloquea la vista previa del PDF, usa el botón de
+              descarga o abrir en nueva pestaña.
+            </p>
+          </div>
+        ) : (
+          <div className="flex flex-col items-center justify-center">
+            <img
+              src={certification.file_url}
+              alt={certification.title}
+              className="max-h-[65dvh] w-auto rounded-xl border border-white/[0.08] object-contain shadow-xl"
+            />
+          </div>
+        )}
       </div>
-    </div>
+    </ResponsiveModal>
   );
 }

@@ -29,9 +29,9 @@ import { DemoModeBanner } from "@/components/DemoModeBanner";
 
 const STUDENT_NAV = [
   { href: "/student", label: "Inicio", icon: Home, exact: true },
-  { href: "/student/workouts", label: "Rutinas", icon: Dumbbell },
+  { href: "/student/workouts", label: "Rutina", icon: Dumbbell },
   { href: "/student/diet", label: "Dieta", icon: Utensils },
-  { href: "/student/progress", label: "Avances", icon: TrendingUp },
+  { href: "/student/progress", label: "Progreso", icon: TrendingUp },
   { href: "/student/profile", label: "Perfil", icon: UserCircle2 },
 ];
 
@@ -515,7 +515,7 @@ export function StudentShell({ children }: { children: React.ReactNode }) {
           aria-label="Navegación Alumno"
           className="fixed inset-x-0 bottom-0 z-40 border-t border-white/[0.08] bg-[#09090b]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden"
         >
-          <div className="mx-auto grid max-w-lg grid-cols-5 px-1 py-1.5">
+          <div className="mx-auto grid max-w-lg grid-cols-5 px-1.5 py-1.5">
             {STUDENT_NAV.map((item) => {
               const Icon = item.icon;
               const active = isActive(item.href, item.exact);
@@ -524,18 +524,20 @@ export function StudentShell({ children }: { children: React.ReactNode }) {
                   key={item.href}
                   href={item.href}
                   aria-current={active ? "page" : undefined}
-                  className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-[10px] font-medium transition ${
-                    active ? "text-white" : "text-zinc-500 hover:text-zinc-200"
+                  className={`flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-[11px] font-medium transition ${
+                    active
+                      ? "bg-white/[0.06] text-white"
+                      : "text-zinc-500 hover:text-zinc-200"
                   }`}
                 >
-                  <div className="p-1">
+                  <div className="p-0.5">
                     <Icon
                       className={`h-5 w-5 ${
                         active ? "text-emerald-400" : "text-zinc-500"
                       }`}
                     />
                   </div>
-                  <span className="truncate">{item.label}</span>
+                  <span className="truncate leading-tight">{item.label}</span>
                 </Link>
               );
             })}

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, LogOut } from "lucide-react";
 import { useApp } from "@/context/AppContext";
+import { IconButton, buttonClasses } from "@/components/ui";
 
 export function LandingHeaderAuth() {
   const router = useRouter();
@@ -23,17 +24,17 @@ export function LandingHeaderAuth() {
 
   if (!isAuthenticated) {
     return (
-      <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
+      <div className="flex shrink-0 items-center gap-2">
         <Link
           href="/auth?role=student"
-          className="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-full px-3 text-[13px] font-medium text-zinc-300 transition hover:bg-white/[0.06] hover:text-white"
+          className={buttonClasses({ variant: "ghost", size: "sm" })}
         >
           <span className="sm:hidden">Entrar</span>
           <span className="hidden sm:inline">Iniciar sesión</span>
         </Link>
         <Link
           href="/auth/register-coach"
-          className="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-full bg-white px-4 text-[13px] font-semibold text-zinc-950 transition hover:bg-zinc-200 active:scale-[0.98]"
+          className={buttonClasses({ variant: "primary", size: "sm" })}
         >
           Soy Coach
         </Link>
@@ -82,22 +83,21 @@ export function LandingHeaderAuth() {
 
       <Link
         href={targetHref}
-        className="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-full bg-emerald-500 px-3.5 text-xs font-semibold text-zinc-950 transition hover:bg-emerald-400 active:scale-[0.98] sm:px-4 sm:text-[13px]"
+        className={buttonClasses({ variant: "emerald", size: "sm" })}
       >
         <span className="sm:hidden">{isCoach ? "Mi Panel" : "Mi App"}</span>
         <span className="hidden sm:inline">{targetLabel}</span>
       </Link>
 
-      <button
-        type="button"
+      <IconButton
+        label="Cerrar sesión"
+        variant="secondary"
+        size="icon"
         onClick={handleLogout}
         disabled={signingOut}
-        aria-label="Cerrar sesión"
-        title="Cerrar sesión"
-        className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-white/[0.03] text-zinc-400 transition hover:border-white/25 hover:text-white disabled:opacity-50"
       >
-        <LogOut className="h-3.5 w-3.5" />
-      </button>
+        <LogOut className="h-4 w-4" />
+      </IconButton>
     </div>
   );
 }
@@ -127,7 +127,7 @@ export function LandingHeroAuthActions() {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <Link
             href={isCoach ? "/coach" : "/student"}
-            className="inline-flex h-12 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-white px-7 text-sm font-semibold text-zinc-950 transition hover:bg-zinc-200 active:scale-[0.99]"
+            className={buttonClasses({ variant: "primary", size: "lg" })}
           >
             {isCoach
               ? `Ir a mi Panel Coach, ${firstName}`
@@ -136,7 +136,7 @@ export function LandingHeroAuthActions() {
           </Link>
           <Link
             href={isCoach ? "/coach/students?invite=true" : "/student/workouts"}
-            className="inline-flex h-12 items-center justify-center whitespace-nowrap rounded-full border border-white/15 bg-white/[0.03] px-7 text-sm font-medium text-zinc-200 transition hover:border-white/30 hover:bg-white/[0.06] hover:text-white"
+            className={buttonClasses({ variant: "outline", size: "lg" })}
           >
             {isCoach ? "Invitar Alumno" : "Mi Entrenamiento de Hoy"}
           </Link>
@@ -146,17 +146,17 @@ export function LandingHeroAuthActions() {
   }
 
   return (
-    <div className="flex flex-col gap-3 pt-2 sm:flex-row sm:items-center">
+    <div className="flex w-full flex-col gap-3 pt-2 sm:w-auto sm:flex-row sm:items-center">
       <Link
         href="/auth/register-coach"
-        className="inline-flex h-12 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-white px-7 text-sm font-semibold text-zinc-950 transition hover:bg-zinc-200 active:scale-[0.99]"
+        className={buttonClasses({ variant: "primary", size: "lg" })}
       >
         Empezar gratis como Coach
         <ArrowRight className="h-4 w-4" />
       </Link>
       <Link
         href="/auth/register-student"
-        className="inline-flex h-12 items-center justify-center whitespace-nowrap rounded-full border border-white/15 bg-white/[0.03] px-7 text-sm font-medium text-zinc-200 transition hover:border-white/30 hover:bg-white/[0.06] hover:text-white"
+        className={buttonClasses({ variant: "outline", size: "lg" })}
       >
         Soy Alumno · Registro gratis
       </Link>
