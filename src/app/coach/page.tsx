@@ -19,6 +19,7 @@ import {
 import { getDaysRemaining, useApp } from "@/context/AppContext";
 import { getSaasPlanById } from "@/lib/saas-plans";
 import { DynamicBannerHeader } from "@/components/DynamicBannerHeader";
+import { StatusStoriesBar } from "@/components/StatusStoriesBar";
 import { Button, ResponsiveModal, UI_INPUT } from "@/components/ui";
 
 type RosterFilter = "all" | "active" | "expiring" | "expired" | "pending";
@@ -186,6 +187,9 @@ export default function CoachDashboardPage() {
           </>
         }
       />
+
+      {/* Estados Temporales 24h (Coach + Alumnos / Seguidos) */}
+      <StatusStoriesBar viewerRole="coach" />
 
       {/* Toast Feedback */}
       {toast && (

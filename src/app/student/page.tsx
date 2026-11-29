@@ -21,6 +21,7 @@ import {
 import { getDaysRemaining, useApp } from "@/context/AppContext";
 import { DynamicBannerHeader } from "@/components/DynamicBannerHeader";
 import { PendingCoachInvitesBanner } from "@/components/PendingCoachInvitesBanner";
+import { StatusStoriesBar } from "@/components/StatusStoriesBar";
 
 export default function StudentDailyHomePage() {
   const {
@@ -232,6 +233,9 @@ export default function StudentDailyHomePage() {
           </>
         }
       />
+
+      {/* Estados Temporales 24h (Coaches seguidos + Tu estado) */}
+      <StatusStoriesBar viewerRole="student" />
 
       {/* Toast */}
       {toast && (

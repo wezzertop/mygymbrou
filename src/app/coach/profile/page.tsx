@@ -46,6 +46,8 @@ export default function CoachProfilePage() {
     coachCertifications,
     isDemoMode,
     updateCoachProfile,
+    getFollowerCount,
+    getFollowingCount,
     resetOnboarding,
     resetDemoData,
     signOut,
@@ -255,9 +257,21 @@ export default function CoachProfilePage() {
               ) : null}
               {coachProfile.brand_name || coachProfile.email}
             </p>
-            <p className="mt-0.5 text-[11px] text-emerald-400">
-              Toca tu foto para cambiarla
-            </p>
+            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-zinc-400">
+              <span>
+                <strong className="text-white">
+                  {getFollowerCount(coachProfile.id)}
+                </strong>{" "}
+                seguidores
+              </span>
+              <span>
+                <strong className="text-white">
+                  {getFollowingCount(coachProfile.id)}
+                </strong>{" "}
+                siguiendo
+              </span>
+              <span className="text-emerald-400">· Toca tu foto para cambiarla</span>
+            </div>
           </div>
         </div>
 

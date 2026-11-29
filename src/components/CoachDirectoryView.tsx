@@ -25,6 +25,7 @@ import {
   VerifiedPersonBadge,
 } from "@/components/VerificationBadge";
 import { DiplomaViewerModal } from "@/components/DiplomaViewerModal";
+import { FollowButton } from "@/components/FollowButton";
 import { Button, ResponsiveModal, UI_INPUT } from "@/components/ui";
 
 export function CoachDirectoryView({
@@ -364,14 +365,23 @@ export function CoachDirectoryView({
                       </p>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => openInquiryModal(coach)}
-                      className="inline-flex items-center justify-center gap-2 rounded-xl bg-white hover:bg-zinc-200 px-4 py-3 text-xs font-bold text-zinc-950 shadow-lg shadow-none transition "
-                    >
-                      <Send className="h-3.5 w-3.5" />
-                      Solicitar Coach
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2 lg:flex-col lg:items-stretch">
+                      <FollowButton
+                        targetUserId={coach.id}
+                        actorRole="student"
+                        size="sm"
+                        showCount
+                        className="lg:w-full"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => openInquiryModal(coach)}
+                        className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-white px-4 text-xs font-bold text-zinc-950 transition hover:bg-zinc-200"
+                      >
+                        <Send className="h-3.5 w-3.5" />
+                        Solicitar Coach
+                      </button>
+                    </div>
                   </div>
                 </div>
 

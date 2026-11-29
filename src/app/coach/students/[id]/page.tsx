@@ -36,6 +36,7 @@ import {
   VerificationStatusPill,
   VerifiedPersonBadge,
 } from "@/components/VerificationBadge";
+import { FollowButton } from "@/components/FollowButton";
 import {
   buildFriendlyShareSummary,
   buildWhatsAppShareUrl,
@@ -389,6 +390,13 @@ export default function Student360Page() {
           </Link>
 
           <div className="flex items-center gap-1.5">
+            {student.student_id && (
+              <FollowButton
+                targetUserId={student.student_id}
+                actorRole="coach"
+                size="sm"
+              />
+            )}
             {student.invite_status !== "finalizado" &&
               student.invite_status !== "inactive" && (
                 <IconButton

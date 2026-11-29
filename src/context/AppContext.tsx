@@ -24,11 +24,15 @@ import {
   ReportStatus,
   SaasPlanTier,
   SanctionType,
+  StatusBgStyle,
+  StatusTag,
   StudentGoal,
   SubscriptionStatus,
+  UserFollow,
   UserReport,
   UserRole,
   UserSanction,
+  UserStatus,
   WorkoutPlan,
   WorkoutSessionLog,
 } from "@/types/database";
@@ -85,7 +89,49 @@ interface AppState {
   exerciseLoads: Record<string, string>;
   userReports: UserReport[];
   userSanctions: UserSanction[];
+  follows: UserFollow[];
+  statuses: UserStatus[];
 }
+
+const DEMO_FOLLOWS: UserFollow[] = [
+  {
+    id: "fol-demo-1",
+    follower_id: "student-1",
+    following_id: "coach-1",
+    created_at: new Date(Date.now() - 1000 * 60 * 60 * 48).toISOString(),
+  },
+];
+
+const DEMO_STATUSES: UserStatus[] = [
+  {
+    id: "st-demo-1",
+    author_id: "coach-1",
+    author_name: DEMO_COACH.full_name,
+    author_avatar: DEMO_COACH.avatar_url,
+    author_role: "coach",
+    kind: "text",
+    caption: "Recuerda hidratarte antes de tu sesión de hoy y registrar tus cargas en tu rutina.",
+    tag: "tip",
+    bg_style: "emerald",
+    created_at: new Date(Date.now() - 1000 * 60 * 60 * 2).toISOString(),
+    expires_at: new Date(Date.now() + 1000 * 60 * 60 * 22).toISOString(),
+    viewer_ids: [],
+  },
+  {
+    id: "st-demo-2",
+    author_id: "student-1",
+    author_name: DEMO_ACTIVE_STUDENT.full_name,
+    author_avatar: DEMO_ACTIVE_STUDENT.avatar_url,
+    author_role: "student",
+    kind: "text",
+    caption: "Sesión de tren inferior completada al 100%. ¡Vamos por la semana!",
+    tag: "entreno",
+    bg_style: "obsidian",
+    created_at: new Date(Date.now() - 1000 * 60 * 45).toISOString(),
+    expires_at: new Date(Date.now() + 1000 * 60 * 60 * 23).toISOString(),
+    viewer_ids: [],
+  },
+];
 
 const DEMO_REPORTS: UserReport[] = [
   {
@@ -149,6 +195,8 @@ const demoInitialState: AppState = {
   exerciseLoads: {},
   userReports: DEMO_REPORTS,
   userSanctions: DEMO_SANCTIONS,
+  follows: DEMO_FOLLOWS,
+  statuses: DEMO_STATUSES,
 };
 
 const emptyRealState: AppState = {
@@ -197,6 +245,8 @@ const emptyRealState: AppState = {
   exerciseLoads: {},
   userReports: [],
   userSanctions: [],
+  follows: [],
+  statuses: [],
 };
 
 interface AppContextValue extends AppState {
@@ -354,6 +404,20 @@ interface AppContextValue extends AppState {
     inquiryId: string,
     decision: "accepted" | "declined"
   ) => void;
+  toggleFollow: (targetUserId: string, actorRole?: "coach" | "student") => void;
+  isFollowing: (targetUserId: string, viewerId?: string) => boolean;
+  getFollowerCount: (userId: string) => number;
+  getFollowingCount: (userId: string) => number;
+  createStatus: (input: {
+    kind: "image" | "text";
+    media_url?: string;
+    caption?: string;
+    tag?: StatusTag;
+    bg_style?: StatusBgStyle;
+    role: "coach" | "student";
+  }) => UserStatus;
+  deleteStatus: (statusId: string) => void;
+  markStatusViewed: (statusId: string, viewerId?: string) => void;
   resetDemoData: () => void;
   signOut: () => Promise<void>;
 }
@@ -424,6 +488,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       publicCoachesRes,
       workoutsApiData,
       nutritionApiData,
+      followsRes,
+      statusesRes,
+      statusViewsRes,
     ] = await Promise.all([
       supabase.from("profiles").select("*").eq("id", user.id).maybeSingle(),
       supabase
@@ -475,6 +542,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       fetch("/api/nutrition")
         .then((r) => (r.ok ? r.json() : { nutritionPlans: [] }))
         .catch(() => ({ nutritionPlans: [] })),
+      Promise.resolve(
+        supabase
+          .from("user_follows")
+          .select("*")
+          .order("created_at", { ascending: false })
+      ).catch(() => ({ data: [] })),
+      Promise.resolve(
+        supabase
+          .from("user_statuses")
+          .select("*")
+          .gt("expires_at", new Date().toISOString())
+          .order("created_at", { ascending: false })
+      ).catch(() => ({ data: [] })),
+      Promise.resolve(
+        supabase.from("user_status_views").select("status_id, viewer_id")
+      ).catch(() => ({ data: [] })),
     ]);
 
     const userRole =
@@ -710,6 +793,65 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       ? (nutritionApiData.nutritionPlans as NutritionPlan[])
       : [];
 
+    const loadedFollows: UserFollow[] = Array.isArray(followsRes?.data)
+      ? (followsRes.data as UserFollow[])
+      : [];
+    const viewsByStatus = new Map<string, string[]>();
+    if (Array.isArray(statusViewsRes?.data)) {
+      for (const v of statusViewsRes.data as { status_id: string; viewer_id: string }[]) {
+        const list = viewsByStatus.get(v.status_id) || [];
+        if (!list.includes(v.viewer_id)) list.push(v.viewer_id);
+        viewsByStatus.set(v.status_id, list);
+      }
+    }
+    const nowIso = new Date().toISOString();
+    const loadedStatuses: UserStatus[] = Array.isArray(statusesRes?.data)
+      ? (statusesRes.data as Array<{
+          id: string;
+          author_id: string;
+          author_role: "coach" | "student";
+          kind: "image" | "text";
+          media_url?: string | null;
+          caption?: string | null;
+          tag?: StatusTag | null;
+          bg_style?: StatusBgStyle | null;
+          created_at: string;
+          expires_at: string;
+        }>)
+          .filter((s) => s.expires_at > nowIso)
+          .map((s) => {
+            const isSelf = s.author_id === user.id;
+            const dirCoach = builtDirectoryCoaches.find((c) => c.id === s.author_id);
+            const relStudent = studentsList.find((st) => st.student_id === s.author_id);
+            const authorName = isSelf
+              ? builtProfile.full_name
+              : dirCoach?.full_name ||
+                (resolvedCoachProfile.id === s.author_id ? resolvedCoachProfile.full_name : undefined) ||
+                relStudent?.invited_name ||
+                (s.author_role === "coach" ? "Coach" : "Alumno");
+            const authorAvatar = isSelf
+              ? builtProfile.avatar_url
+              : dirCoach?.avatar_url ||
+                (resolvedCoachProfile.id === s.author_id ? resolvedCoachProfile.avatar_url : undefined) ||
+                relStudent?.avatar_url;
+            return {
+              id: s.id,
+              author_id: s.author_id,
+              author_name: authorName,
+              author_avatar: authorAvatar,
+              author_role: s.author_role,
+              kind: s.kind,
+              media_url: s.media_url || undefined,
+              caption: s.caption || undefined,
+              tag: s.tag || undefined,
+              bg_style: s.bg_style || "emerald",
+              created_at: s.created_at,
+              expires_at: s.expires_at,
+              viewer_ids: viewsByStatus.get(s.id) || [],
+            };
+          })
+      : [];
+
     setState((prev) => {
       const enrichedWorkouts: WorkoutPlan[] = loadedWorkouts.map((w) => ({
         ...w,
@@ -763,6 +905,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         studentGoals: (goalsRes.data || []) as StudentGoal[],
         assessments: (assessmentsRes.data || []) as BodyAssessment[],
         workouts: enrichedWorkouts,
+        follows: loadedFollows,
+        statuses: loadedStatuses,
         nutritionPlans: loadedNutritionPlans,
         appointments: mappedAppointments,
         notifications: (notificationsRes.data || []) as AppNotification[],
@@ -2747,6 +2891,205 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  // ============================================================================
+  // Social Follow System (Coach <-> Alumno) & 24h Temporary Statuses
+  // ============================================================================
+  const resolveActorId = (actorRole?: "coach" | "student") => {
+    if (!isDemoMode && authUserId) return authUserId;
+    if (actorRole === "coach") return state.coachProfile.id || "coach-1";
+    if (actorRole === "student") return state.studentProfile.id || "student-1";
+    return authUserRole === "coach"
+      ? state.coachProfile.id || "coach-1"
+      : state.studentProfile.id || "student-1";
+  };
+
+  const toggleFollow = (
+    targetUserId: string,
+    actorRole?: "coach" | "student"
+  ) => {
+    const followerId = resolveActorId(actorRole);
+    if (!followerId || !targetUserId || followerId === targetUserId) return;
+
+    const existing = state.follows.find(
+      (f) => f.follower_id === followerId && f.following_id === targetUserId
+    );
+
+    if (existing) {
+      setState((prev) => ({
+        ...prev,
+        follows: prev.follows.filter(
+          (f) => !(f.follower_id === followerId && f.following_id === targetUserId)
+        ),
+      }));
+      if (!isDemoMode && authUserId) {
+        const supabase = createClient();
+        supabase
+          .from("user_follows")
+          .delete()
+          .eq("follower_id", authUserId)
+          .eq("following_id", targetUserId)
+          .then(({ error }) => {
+            if (error) console.error("[unfollow] error:", error.message);
+          });
+      }
+      return;
+    }
+
+    const created: UserFollow = {
+      id: uid("fol"),
+      follower_id: followerId,
+      following_id: targetUserId,
+      created_at: new Date().toISOString(),
+    };
+    setState((prev) => ({
+      ...prev,
+      follows: [created, ...prev.follows],
+    }));
+    if (!isDemoMode && authUserId) {
+      const supabase = createClient();
+      supabase
+        .from("user_follows")
+        .insert({
+          follower_id: authUserId,
+          following_id: targetUserId,
+        })
+        .then(({ error }) => {
+          if (error) console.error("[follow] error:", error.message);
+        });
+    }
+  };
+
+  const isFollowing = (targetUserId: string, viewerId?: string) => {
+    const uidCheck = viewerId || resolveActorId();
+    if (!uidCheck || !targetUserId) return false;
+    return state.follows.some(
+      (f) => f.follower_id === uidCheck && f.following_id === targetUserId
+    );
+  };
+
+  const getFollowerCount = (userId: string) => {
+    if (!userId) return 0;
+    return state.follows.filter((f) => f.following_id === userId).length;
+  };
+
+  const getFollowingCount = (userId: string) => {
+    if (!userId) return 0;
+    return state.follows.filter((f) => f.follower_id === userId).length;
+  };
+
+  const createStatus: AppContextValue["createStatus"] = (input) => {
+    const authorProfile =
+      input.role === "coach" ? state.coachProfile : state.studentProfile;
+    const authorId =
+      (!isDemoMode && authUserId) ||
+      authorProfile.id ||
+      (input.role === "coach" ? "coach-1" : "student-1");
+    const now = new Date();
+    const expires = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+    const localId = uid("st");
+    const created: UserStatus = {
+      id: localId,
+      author_id: authorId,
+      author_name:
+        authorProfile.full_name || (input.role === "coach" ? "Coach" : "Alumno"),
+      author_avatar: authorProfile.avatar_url,
+      author_role: input.role,
+      kind: input.kind,
+      media_url: input.media_url,
+      caption: input.caption?.trim() || undefined,
+      tag: input.tag,
+      bg_style: input.bg_style || "emerald",
+      created_at: now.toISOString(),
+      expires_at: expires.toISOString(),
+      viewer_ids: [authorId],
+    };
+
+    setState((prev) => ({
+      ...prev,
+      statuses: [
+        created,
+        ...prev.statuses.filter((s) => s.expires_at > now.toISOString()),
+      ],
+    }));
+
+    if (!isDemoMode && authUserId) {
+      const supabase = createClient();
+      supabase
+        .from("user_statuses")
+        .insert({
+          author_id: authUserId,
+          author_role: input.role,
+          kind: input.kind,
+          media_url: input.media_url || null,
+          caption: input.caption?.trim() || null,
+          tag: input.tag || null,
+          bg_style: input.bg_style || "emerald",
+          expires_at: expires.toISOString(),
+        })
+        .select("id")
+        .single()
+        .then(({ data, error }) => {
+          if (error) {
+            console.error("[createStatus] error:", error.message);
+            return;
+          }
+          if (data?.id) {
+            setState((prev) => ({
+              ...prev,
+              statuses: prev.statuses.map((s) =>
+                s.id === localId ? { ...s, id: data.id } : s
+              ),
+            }));
+          }
+        });
+    }
+
+    return created;
+  };
+
+  const deleteStatus = (statusId: string) => {
+    setState((prev) => ({
+      ...prev,
+      statuses: prev.statuses.filter((s) => s.id !== statusId),
+    }));
+    if (!isDemoMode && authUserId && !statusId.startsWith("st-")) {
+      const supabase = createClient();
+      supabase
+        .from("user_statuses")
+        .delete()
+        .eq("id", statusId)
+        .eq("author_id", authUserId)
+        .then(({ error }) => {
+          if (error) console.error("[deleteStatus] error:", error.message);
+        });
+    }
+  };
+
+  const markStatusViewed = (statusId: string, viewerId?: string) => {
+    const uidCheck = viewerId || resolveActorId();
+    if (!uidCheck || !statusId) return;
+    setState((prev) => ({
+      ...prev,
+      statuses: prev.statuses.map((s) => {
+        if (s.id !== statusId) return s;
+        if (s.viewer_ids.includes(uidCheck)) return s;
+        return { ...s, viewer_ids: [...s.viewer_ids, uidCheck] };
+      }),
+    }));
+    if (!isDemoMode && authUserId && !statusId.startsWith("st-")) {
+      const supabase = createClient();
+      supabase
+        .from("user_status_views")
+        .upsert(
+          { status_id: statusId, viewer_id: authUserId },
+          { onConflict: "status_id,viewer_id" }
+        )
+        .then(({ error }) => {
+          if (error) console.error("[statusView] error:", error.message);
+        });
+    }
+  };
+
   return (
     <AppContext.Provider
       value={{
@@ -2800,6 +3143,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         reviewStudentVerification,
         sendCoachInquiry,
         respondToCoachInquiry,
+        toggleFollow,
+        isFollowing,
+        getFollowerCount,
+        getFollowingCount,
+        createStatus,
+        deleteStatus,
+        markStatusViewed,
         resetDemoData,
         signOut,
       }}

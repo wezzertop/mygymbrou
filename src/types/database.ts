@@ -601,3 +601,34 @@ export interface StudioAnalyticsSummary {
   shared_diet_templates: number;
   coaches_breakdown: StudioCoachAnalyticsRow[];
 }
+
+// ============================================================================
+// Social Follow System (Coach <-> Alumno) & 24h Temporary Statuses
+// ============================================================================
+
+export interface UserFollow {
+  id: string;
+  follower_id: string;
+  following_id: string;
+  created_at: string;
+}
+
+export type StatusTag = "entreno" | "comida" | "progreso" | "tip" | "aviso";
+
+export type StatusBgStyle = "emerald" | "obsidian" | "carbon" | "amber" | "cyan";
+
+export interface UserStatus {
+  id: string;
+  author_id: string;
+  author_name: string;
+  author_avatar?: string;
+  author_role: "coach" | "student";
+  kind: "image" | "text";
+  media_url?: string;
+  caption?: string;
+  tag?: StatusTag;
+  bg_style: StatusBgStyle;
+  created_at: string;
+  expires_at: string;
+  viewer_ids: string[];
+}

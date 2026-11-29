@@ -52,6 +52,8 @@ export default function StudentProfilePage() {
     studentGoals,
     updateStudentProfile,
     updateStudentGoal,
+    getFollowerCount,
+    getFollowingCount,
     resetOnboarding,
     signOut,
     isDemoMode,
@@ -275,9 +277,21 @@ export default function StudentProfilePage() {
             ) : null}
             {studentProfile.email || "Perfil de Alumno"}
           </p>
-          <p className="mt-0.5 text-[11px] font-medium text-emerald-400">
-            {primaryGoal}
-          </p>
+          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-zinc-400">
+            <span>
+              <strong className="text-white">
+                {getFollowingCount(studentProfile.id)}
+              </strong>{" "}
+              siguiendo
+            </span>
+            <span>
+              <strong className="text-white">
+                {getFollowerCount(studentProfile.id)}
+              </strong>{" "}
+              seguidores
+            </span>
+            <span className="font-medium text-emerald-400">· {primaryGoal}</span>
+          </div>
         </div>
       </div>
 

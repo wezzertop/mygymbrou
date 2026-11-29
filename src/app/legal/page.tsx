@@ -93,6 +93,20 @@ export default function LegalPage() {
                 normas de respeto, suplanten identidad o presenten documentación falsa.
               </p>
             </div>
+
+            <div>
+              <h3 className="font-semibold text-white">
+                1.5 Contenido Generado por Usuarios y Estados Temporales (24h)
+              </h3>
+              <p className="mt-1 text-zinc-400">
+                Los Coaches y Alumnos son los únicos responsables de las fotografías,
+                textos y estados temporales de 24 horas que publiquen en MiGymBrou.
+                Queda estrictamente prohibido compartir contenido ofensivo, ilegal,
+                que vulnere derechos de autor o que exponga datos privados de terceros
+                sin su consentimiento. Los estados expiran automáticamente a las 24
+                horas y pueden ser eliminados por su autor en cualquier momento.
+              </p>
+            </div>
           </div>
         </section>
 
@@ -124,7 +138,10 @@ export default function LegalPage() {
               <p className="mt-1 text-zinc-400">
                 Todos los datos se protegen con políticas estrictas de seguridad a nivel
                 de fila (Row Level Security) en Supabase. Tus mediciones, rutinas y fotos
-                privadas solo son visibles para ti y tu Coach asignado.
+                privadas solo son visibles para ti y tu Coach asignado. El seguimiento
+                social (Seguir / Siguiendo) es independiente de la asesoría formal y los
+                estados de 24 horas únicamente se muestran a usuarios autenticados con
+                vínculo activo o seguimiento autorizado.
               </p>
             </div>
 
