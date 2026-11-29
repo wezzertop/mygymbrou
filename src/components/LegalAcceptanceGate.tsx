@@ -35,7 +35,7 @@ export function LegalAcceptanceGate({ role }: { role: "coach" | "student" }) {
     !isDemoMode &&
     Boolean(authUserId) &&
     Boolean(profile?.id) &&
-    !hasAcceptedCurrentLegal(profile);
+    !hasAcceptedCurrentLegal(profile, authUserId);
 
   useHideCoachFab(needsAcceptance);
 

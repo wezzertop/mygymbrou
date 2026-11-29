@@ -41,6 +41,7 @@ import { getPlanCapabilities, getSaasPlanById } from "@/lib/saas-plans";
 import {
   CURRENT_PRIVACY_VERSION,
   CURRENT_TERMS_VERSION,
+  saveLocalLegalAcceptance,
 } from "@/lib/legal";
 import {
   DEMO_ACTIVE_STUDENT,
@@ -661,7 +662,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       saas_plan_tier: saasTier,
       saas_student_limit: null,
       terms_accepted_at:
-        profileRes.data?.terms_accepted_at || new Date().toISOString(),
+        profileRes.data?.terms_accepted_at ||
+        (user.user_metadata?.terms_accepted_at as string) ||
+        new Date().toISOString(),
+      terms_version:
+        profileRes.data?.terms_version ||
+        (user.user_metadata?.terms_version as string) ||
+        undefined,
+      privacy_version:
+        profileRes.data?.privacy_version ||
+        (user.user_metadata?.privacy_version as string) ||
+        undefined,
+      privacy_accepted_at:
+        profileRes.data?.privacy_accepted_at ||
+        (user.user_metadata?.privacy_accepted_at as string) ||
+        undefined,
       created_at: profileRes.data?.created_at || new Date().toISOString(),
     };
 
@@ -3146,6 +3161,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       privacy_version: CURRENT_PRIVACY_VERSION,
       privacy_accepted_at: acceptedAt,
     };
+
+    const targetUid =
+      authUserId ||
+      (role === "coach" ? state.coachProfile.id : state.studentProfile.id);
+    saveLocalLegalAcceptance(targetUid);
 
     setState((prev) => ({
       ...prev,

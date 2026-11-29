@@ -56,7 +56,18 @@ export async function POST(request: NextRequest) {
       console.warn("[legal/accept] legal_acceptances insert:", logErr.message);
     }
 
-    // 2. Actualizar versión y timestamps en profiles
+    // 2. Persistir también en user_metadata de Supabase Auth (funciona en todos los dispositivos
+    //    de inmediato, incluso antes de ejecutar la migración SQL de columnas nuevas)
+    await supabase.auth.updateUser({
+      data: {
+        terms_version: termsVersion,
+        privacy_version: privacyVersion,
+        terms_accepted_at: acceptedAt,
+        privacy_accepted_at: acceptedAt,
+      },
+    });
+
+    // 3. Actualizar versión y timestamps en profiles
     const { error: profErr } = await supabase
       .from("profiles")
       .update({
