@@ -25,6 +25,7 @@ import {
   VerificationStatusPill,
   VerifiedPersonBadge,
 } from "@/components/VerificationBadge";
+import { Button, ResponsiveModal, UI_INPUT, UI_TEXT } from "@/components/ui";
 
 const DOC_TYPE_LABELS: Record<IdentityDocumentType, string> = {
   ine_id: "Credencial INE / Cédula / Licencia (Frente y Reverso)",
@@ -106,6 +107,7 @@ export function IdentityVerificationCard({
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [showModal, setShowModal] = useState(false);
 
   const status =
     profile.verification_status ||
@@ -346,6 +348,8 @@ export function IdentityVerificationCard({
           ? `Verificación enviada (Confianza automática: ${checks.totalScore}%). En revisión por administración.`
           : "Documentos enviados correctamente. Tu verificación está en revisión."
       );
+      stopCamera();
+      setShowModal(false);
       setTimeout(() => setFeedback(null), 5000);
     } catch {
       setError("No se pudo enviar la verificación. Intenta nuevamente.");
@@ -445,15 +449,136 @@ export function IdentityVerificationCard({
             </div>
           )}
 
+          {/* Resumen limpio + botón que abre el formulario completo en modal */}
+          <div className="grid gap-3 rounded-xl border border-white/[0.08] bg-[#060607] p-4 sm:grid-cols-3">
+            <div className="flex items-center gap-2.5 text-xs">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 font-bold text-emerald-400">
+                1
+              </span>
+              <div>
+                <p className="font-semibold text-white">ID Frente</p>
+                <p className="text-[11px] text-zinc-400">
+                  {frontPreview ? "Cargada" : "Pendiente"}
+                </p>
+              </div>
+            </div>
+            {role === "coach" && (
+              <>
+                <div className="flex items-center gap-2.5 text-xs">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 font-bold text-emerald-400">
+                    2
+                  </span>
+                  <div>
+                    <p className="font-semibold text-white">ID Reverso</p>
+                    <p className="text-[11px] text-zinc-400">
+                      {backPreview ? "Cargada" : "Pendiente"}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2.5 text-xs">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 font-bold text-emerald-400">
+                    3
+                  </span>
+                  <div>
+                    <p className="font-semibold text-white">Prueba de vida</p>
+                    <p className="text-[11px] text-zinc-400">
+                      {faceCenterUrl ? "Completada" : "Cámara / rostro"}
+                    </p>
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Button
+              type="button"
+              variant="emerald"
+              size="md"
+              onClick={() => {
+                setError(null);
+                setShowModal(true);
+              }}
+            >
+              <ShieldCheck className="h-4 w-4" />
+              {status === "pending"
+                ? "Actualizar documentos"
+                : status === "rejected"
+                ? "Corregir y reenviar verificación"
+                : "Iniciar verificación de identidad"}
+            </Button>
+          </div>
+        </div>
+      )}
+
+      <ResponsiveModal
+        open={showModal}
+        onClose={() => {
+          stopCamera();
+          setShowModal(false);
+        }}
+        title="Verificación de Identidad"
+        subtitle={
+          role === "coach"
+            ? "Sube frente y reverso de tu ID oficial y completa la prueba de vida."
+            : "Sube tu identificación oficial para obtener tu insignia de persona real."
+        }
+        icon={<ShieldCheck className="h-5 w-5 text-emerald-400" />}
+        maxWidthClass="sm:max-w-2xl"
+        footer={
+          <div className="flex w-full flex-wrap items-center justify-end gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              size="md"
+              onClick={() => {
+                stopCamera();
+                setShowModal(false);
+              }}
+            >
+              Cancelar
+            </Button>
+            {isDemoMode && (
+              <Button
+                type="button"
+                variant="secondary"
+                size="md"
+                disabled={submitting}
+                onClick={() => handleSubmit(true)}
+                className="border-emerald-500/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25"
+              >
+                <BadgeCheck className="h-4 w-4" />
+                Aprobar (Demo)
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant="emerald"
+              size="md"
+              disabled={submitting}
+              onClick={() => handleSubmit(false)}
+            >
+              <ShieldCheck className="h-4 w-4" />
+              {submitting ? "Enviando..." : "Enviar Verificación"}
+            </Button>
+          </div>
+        }
+      >
+        <div className="space-y-5">
+          {error && (
+            <div className="flex items-center gap-2 rounded-xl border border-rose-500/40 bg-rose-500/15 px-4 py-2.5 text-xs font-semibold text-rose-300">
+              <ShieldAlert className="h-4 w-4 shrink-0" />
+              {error}
+            </div>
+          )}
+
           {/* Tipo de documento */}
           <div>
-            <label className="mb-1.5 block text-xs font-semibold text-zinc-300">
-              Tipo de identificación oficial
-            </label>
+            <label className={UI_TEXT.label}>Tipo de identificación oficial</label>
             <select
               value={docType}
               onChange={(e) => setDocType(e.target.value as IdentityDocumentType)}
-              className="w-full rounded-xl border border-white/15 bg-[#060607] px-3.5 py-2.5 text-xs text-white outline-none focus:border-emerald-500"
+              className={UI_INPUT.base}
             >
               {Object.entries(DOC_TYPE_LABELS).map(([k, v]) => (
                 <option key={k} value={k}>
@@ -713,32 +838,8 @@ export function IdentityVerificationCard({
               )}
             </div>
           )}
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              disabled={submitting}
-              onClick={() => handleSubmit(false)}
-              className="inline-flex h-11 items-center gap-2 rounded-full bg-emerald-500 px-5 text-xs font-bold text-[#0a0a0a] transition hover:bg-emerald-400 disabled:opacity-50"
-            >
-              <ShieldCheck className="h-4 w-4" />
-              {submitting ? "Analizando y enviando..." : "Enviar Verificación"}
-            </button>
-
-            {isDemoMode && (
-              <button
-                type="button"
-                disabled={submitting}
-                onClick={() => handleSubmit(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3.5 py-2.5 text-xs font-bold text-emerald-300 transition hover:bg-emerald-500/25 disabled:opacity-50"
-              >
-                <BadgeCheck className="h-4 w-4" />
-                Aprobar ahora (Demo)
-              </button>
-            )}
-          </div>
         </div>
-      )}
+      </ResponsiveModal>
     </section>
   );
 }

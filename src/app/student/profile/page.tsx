@@ -8,6 +8,7 @@ import {
   Camera,
   CheckCircle2,
   HelpCircle,
+  Loader2,
   LogOut,
   Save,
   ShieldCheck,
@@ -15,6 +16,7 @@ import {
   User,
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
+import { uploadAvatarFile } from "@/lib/avatar-upload";
 import { Gender } from "@/types/database";
 import { isValidUsername, normalizeUsername } from "@/lib/username-utils";
 import { IdentityVerificationCard } from "@/components/IdentityVerificationCard";
@@ -52,6 +54,7 @@ export default function StudentProfilePage() {
     updateStudentGoal,
     resetOnboarding,
     signOut,
+    isDemoMode,
   } = useApp();
 
   const activeRelation =
@@ -117,6 +120,26 @@ export default function StudentProfilePage() {
   );
 
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+
+  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setUploadingAvatar(true);
+    try {
+      const nextUrl = await uploadAvatarFile(file, studentProfile.id, isDemoMode);
+      setAvatarUrl(nextUrl);
+      updateStudentProfile({ avatar_url: nextUrl });
+      setSavedMsg("Foto de perfil actualizada correctamente.");
+      setTimeout(() => setSavedMsg(null), 2800);
+    } catch {
+      setSavedMsg("No se pudo actualizar la foto. Intenta con otra imagen.");
+      setTimeout(() => setSavedMsg(null), 3000);
+    } finally {
+      setUploadingAvatar(false);
+    }
+  };
 
   React.useEffect(() => {
     if (studentProfile.full_name) setFullName(studentProfile.full_name);
@@ -205,16 +228,35 @@ export default function StudentProfilePage() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      {/* Compact Profile Identity Header */}
-      <div className="flex items-center gap-4 rounded-xl border border-white/[0.08] bg-[#0e0f12] p-4 sm:p-5">
-        <img
-          src={
-            studentProfile.avatar_url ||
-            "https://images.unsplash.com/photo-1548690312-e3b507d8c110?auto=format&fit=crop&w=160&q=80"
-          }
-          alt={studentProfile.full_name}
-          className="h-14 w-14 shrink-0 rounded-full object-cover ring-1 ring-white/15"
-        />
+      {/* Compact Profile Identity Header with Avatar Upload */}
+      <div className="flex items-center gap-4 rounded-2xl border border-white/[0.08] bg-[#0e0f12] p-4 sm:p-5">
+        <label
+          title="Cambiar foto de perfil"
+          className="group relative h-16 w-16 shrink-0 cursor-pointer rounded-full"
+        >
+          <img
+            src={
+              studentProfile.avatar_url ||
+              "https://images.unsplash.com/photo-1548690312-e3b507d8c110?auto=format&fit=crop&w=160&q=80"
+            }
+            alt={studentProfile.full_name}
+            className="h-16 w-16 rounded-full object-cover ring-2 ring-white/15 transition group-hover:ring-emerald-400/70"
+          />
+          <span className="absolute -bottom-0.5 -right-0.5 flex h-7 w-7 items-center justify-center rounded-full border-2 border-[#0e0f12] bg-emerald-500 text-zinc-950 shadow-md transition group-hover:bg-emerald-400">
+            {uploadingAvatar ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Camera className="h-3.5 w-3.5" />
+            )}
+          </span>
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            onChange={handleAvatarUpload}
+            disabled={uploadingAvatar}
+            className="hidden"
+          />
+        </label>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="truncate text-lg font-semibold tracking-tight text-white sm:text-xl">

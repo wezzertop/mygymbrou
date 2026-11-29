@@ -5,16 +5,20 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Award,
+  Camera,
   CheckCircle2,
   ExternalLink,
   HelpCircle,
+  Loader2,
   LogOut,
+  Pencil,
   RotateCcw,
   Save,
   ShieldCheck,
   User,
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
+import { uploadAvatarFile } from "@/lib/avatar-upload";
 import {
   CertifiedCoachBadge,
   VerifiedPersonBadge,
@@ -24,7 +28,12 @@ import { CoachCertificationsManager } from "@/components/CoachCertificationsMana
 import { ReportIssueButton } from "@/components/ReportIssueButton";
 import { GymCatalogSelector } from "@/components/GymCatalogSelector";
 import { CoachSpecialtySelector } from "@/components/CoachSpecialtySelector";
-import { StepGuideCard } from "@/components/ui";
+import {
+  Button,
+  ResponsiveModal,
+  StepGuideCard,
+  UI_INPUT,
+} from "@/components/ui";
 
 type CoachProfileTab = "perfil" | "diplomas" | "verificacion" | "cuenta";
 
@@ -67,6 +76,29 @@ export default function CoachProfilePage() {
     coachProfile.accepting_students ?? true
   );
   const [saved, setSaved] = useState(false);
+  const [editProfileModalOpen, setEditProfileModalOpen] = useState(false);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [avatarError, setAvatarError] = useState<string | null>(null);
+
+  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setAvatarError(null);
+    setUploadingAvatar(true);
+    try {
+      const nextUrl = await uploadAvatarFile(file, coachProfile.id, isDemoMode);
+      updateCoachProfile({ avatar_url: nextUrl });
+      setSaved(true);
+      setTimeout(() => setSaved(false), 2500);
+    } catch (err) {
+      setAvatarError(
+        err instanceof Error ? err.message : "No se pudo actualizar la foto."
+      );
+    } finally {
+      setUploadingAvatar(false);
+    }
+  };
   const [signingOut, setSigningOut] = useState(false);
 
   // Sincronizar formulario al hidratar datos reales desde Supabase (evita campos vacíos tras F5)
@@ -130,26 +162,46 @@ export default function CoachProfilePage() {
       bio,
       accepting_students: acceptingStudents,
     });
+    setEditProfileModalOpen(false);
     setSaved(true);
     setTimeout(() => setSaved(false), 2500);
   };
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      {/* Compact Coach Identity Header */}
-      <div className="flex flex-col justify-between gap-4 rounded-xl border border-white/[0.08] bg-[#0e0f12] p-4 sm:flex-row sm:items-center sm:p-5">
+    <div className="mx-auto max-w-3xl space-y-5">
+      {/* Compact Coach Identity Header with Avatar Upload */}
+      <div className="flex flex-col justify-between gap-4 rounded-2xl border border-white/[0.08] bg-[#0e0f12] p-4 sm:flex-row sm:items-center sm:p-5">
         <div className="flex items-center gap-4">
-          <img
-            src={
-              coachProfile.avatar_url ||
-              "https://images.unsplash.com/photo-1567013127542-490d757e51fc?auto=format&fit=crop&w=160&q=80"
-            }
-            alt={coachProfile.full_name}
-            className="h-14 w-14 shrink-0 rounded-full object-cover ring-1 ring-white/15"
-          />
+          <label
+            title="Cambiar foto de perfil"
+            className="group relative h-16 w-16 shrink-0 cursor-pointer rounded-full"
+          >
+            <img
+              src={
+                coachProfile.avatar_url ||
+                "https://images.unsplash.com/photo-1567013127542-490d757e51fc?auto=format&fit=crop&w=160&q=80"
+              }
+              alt={coachProfile.full_name}
+              className="h-16 w-16 rounded-full object-cover ring-2 ring-white/15 transition group-hover:ring-emerald-400/70"
+            />
+            <span className="absolute -bottom-0.5 -right-0.5 flex h-7 w-7 items-center justify-center rounded-full border-2 border-[#0e0f12] bg-emerald-500 text-zinc-950 shadow-md transition group-hover:bg-emerald-400">
+              {uploadingAvatar ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Camera className="h-3.5 w-3.5" />
+              )}
+            </span>
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={handleAvatarUpload}
+              disabled={uploadingAvatar}
+              className="hidden"
+            />
+          </label>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="truncate text-lg font-semibold tracking-tight text-white sm:text-xl">
+              <h1 className="truncate text-lg font-bold tracking-tight text-white sm:text-xl">
                 {coachProfile.full_name}
               </h1>
               <VerifiedPersonBadge
@@ -160,6 +212,9 @@ export default function CoachProfilePage() {
             </div>
             <p className="truncate text-xs text-zinc-400">
               {coachProfile.brand_name || coachProfile.email}
+            </p>
+            <p className="mt-0.5 text-[11px] text-emerald-400">
+              Toca tu foto para cambiarla
             </p>
           </div>
         </div>
@@ -173,6 +228,12 @@ export default function CoachProfilePage() {
           <span className="hidden sm:inline">Ver en Directorio</span>
         </Link>
       </div>
+
+      {avatarError && (
+        <div className="rounded-xl border border-rose-500/35 bg-rose-500/10 px-4 py-3 text-xs font-medium text-rose-300">
+          {avatarError}
+        </div>
+      )}
 
       {saved && (
         <div className="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs font-medium text-emerald-300">
@@ -203,17 +264,17 @@ export default function CoachProfilePage() {
         ]}
       />
 
-      {/* Clean Pill Tabs — Progressive Disclosure */}
-      <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-1">
+      {/* Unified 4-Col Segmented Tabs */}
+      <div className="grid grid-cols-4 gap-1 rounded-2xl border border-white/[0.08] bg-[#0b0c0e] p-1">
         {(
           [
-            { key: "perfil", label: "Mi Perfil", icon: User },
+            { key: "perfil", label: "Perfil", icon: User },
             {
               key: "diplomas",
-              label: `Diplomas (${myDiplomasCount})`,
+              label: `Diplomas`,
               icon: Award,
             },
-            { key: "verificacion", label: "Verificación", icon: ShieldCheck },
+            { key: "verificacion", label: "ID", fullLabel: "Verificación", icon: ShieldCheck },
             { key: "cuenta", label: "Cuenta", icon: HelpCircle },
           ] as const
         ).map((item) => {
@@ -224,140 +285,239 @@ export default function CoachProfilePage() {
               key={item.key}
               type="button"
               onClick={() => setTab(item.key)}
-              className={`inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3.5 text-xs font-medium transition ${
+              className={`flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-xl px-1.5 py-1.5 text-[11px] font-semibold transition sm:flex-row sm:gap-1.5 sm:text-xs ${
                 active
-                  ? "bg-white text-zinc-950 font-semibold"
-                  : "border border-white/10 bg-[#0e0f12] text-zinc-400 hover:border-white/25 hover:text-white"
+                  ? "bg-white text-zinc-950 shadow-sm"
+                  : "text-zinc-400 hover:bg-white/[0.04] hover:text-white"
               }`}
             >
-              <Icon className="h-3.5 w-3.5" />
-              {item.label}
+              <Icon className="h-4 w-4 shrink-0" />
+              <span className="truncate sm:hidden">{item.label}</span>
+              <span className="hidden truncate sm:inline">
+                {"fullLabel" in item ? item.fullLabel : item.label}
+              </span>
             </button>
           );
         })}
       </div>
 
-      {/* TAB 1: MI PERFIL */}
+      {/* TAB 1: MI PERFIL — Clean Summary Card + Full-Screen Modal */}
       {tab === "perfil" && (
-        <form
-          onSubmit={handleSave}
-          className="space-y-4 rounded-xl border border-white/[0.08] bg-[#0e0f12] p-5 sm:p-6"
-        >
-          <div>
-            <h2 className="text-base font-semibold text-white">
-              Perfil Público del Coach
-            </h2>
-            <p className="mt-0.5 text-xs text-zinc-400">
-              Así te verán tus alumnos y quienes busquen entrenador en el directorio.
-            </p>
+        <div className="space-y-4">
+          <div className="space-y-4 rounded-2xl border border-white/[0.08] bg-[#0e0f12] p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-semibold text-white">
+                  Perfil Público del Coach
+                </h2>
+                <p className="mt-0.5 text-xs text-zinc-400">
+                  Así te verán tus alumnos y quienes busquen entrenador en el directorio.
+                </p>
+              </div>
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => setEditProfileModalOpen(true)}
+              >
+                <Pencil className="h-3.5 w-3.5" />
+                Editar Perfil
+              </Button>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 rounded-xl border border-white/[0.06] bg-[#060607] p-4 text-xs sm:grid-cols-2">
+              <div>
+                <p className="text-zinc-500">Marca / Gimnasio</p>
+                <p className="mt-0.5 font-semibold text-white">
+                  {brandName || "Sin especificar"}
+                </p>
+              </div>
+              <div>
+                <p className="text-zinc-500">Ciudad / Modalidad</p>
+                <p className="mt-0.5 font-semibold text-white">
+                  {city || "Sin especificar"}
+                </p>
+              </div>
+              <div>
+                <p className="text-zinc-500">Teléfono / WhatsApp</p>
+                <p className="mt-0.5 font-semibold text-white">
+                  {phone || "Sin registrar"}
+                </p>
+              </div>
+              <div>
+                <p className="text-zinc-500">Experiencia</p>
+                <p className="mt-0.5 font-semibold text-white">
+                  {yearsExperience || "1"} año(s)
+                </p>
+              </div>
+              <div className="sm:col-span-2">
+                <p className="text-zinc-500">Especialidades</p>
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  {specialty ? (
+                    specialty.split(",").map((sp) => (
+                      <span
+                        key={sp.trim()}
+                        className="rounded-full border border-emerald-500/35 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300"
+                      >
+                        {sp.trim()}
+                      </span>
+                    ))
+                  ) : (
+                    <span className="text-zinc-500">Sin especialidades</span>
+                  )}
+                </div>
+              </div>
+              <div className="sm:col-span-2">
+                <p className="text-zinc-500">Biografía / Metodología</p>
+                <p className="mt-0.5 leading-relaxed text-zinc-300">
+                  {bio || "Aún no has escrito tu biografía profesional."}
+                </p>
+              </div>
+              <div className="sm:col-span-2">
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                    acceptingStudents
+                      ? "bg-emerald-500/15 text-emerald-300"
+                      : "bg-zinc-500/15 text-zinc-400"
+                  }`}
+                >
+                  {acceptingStudents
+                    ? "Visible en el directorio Buscar Coach"
+                    : "Oculto del directorio público"}
+                </span>
+              </div>
+            </div>
           </div>
 
-          <div>
-            <label className="mb-1.5 block text-xs font-medium text-zinc-400">
-              Nombre completo
-            </label>
-            <input
-              type="text"
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
-              className="min-h-[44px] w-full rounded-xl border border-white/10 bg-[#060607] px-3.5 text-sm text-white outline-none focus:border-emerald-500/60"
-            />
-          </div>
-
-          <GymCatalogSelector
-            value={brandName}
-            required={false}
-            label="Marca / Gimnasio"
-            onChange={(name, meta) => {
-              setBrandName(name);
-              setIsCustomGym(Boolean(meta?.isCustom));
-              setCustomGymCity(meta?.customCity || "");
-            }}
-          />
-
-          <CoachSpecialtySelector
-            value={specialty}
-            onChange={setSpecialty}
-            label="Especialidades"
-          />
-
-          <div className="grid gap-4 sm:grid-cols-3">
-            <div>
-              <label className="mb-1.5 block text-xs font-medium text-zinc-400">
-                Teléfono / WhatsApp
-              </label>
-              <input
-                type="text"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                className="min-h-[44px] w-full rounded-xl border border-white/10 bg-[#060607] px-3.5 text-sm text-white outline-none focus:border-emerald-500/60"
-              />
-            </div>
-            <div>
-              <label className="mb-1.5 block text-xs font-medium text-zinc-400">
-                Ciudad / Modalidad
-              </label>
-              <input
-                type="text"
-                value={city}
-                onChange={(e) => setCity(e.target.value)}
-                placeholder="Ej. CDMX (Online y Presencial)"
-                className="min-h-[44px] w-full rounded-xl border border-white/10 bg-[#060607] px-3.5 text-sm text-white outline-none focus:border-emerald-500/60"
-              />
-            </div>
-            <div>
-              <label className="mb-1.5 block text-xs font-medium text-zinc-400">
-                Años de experiencia
-              </label>
-              <input
-                type="number"
-                min="0"
-                max="50"
-                value={yearsExperience}
-                onChange={(e) => setYearsExperience(e.target.value)}
-                className="min-h-[44px] w-full rounded-xl border border-white/10 bg-[#060607] px-3.5 text-sm text-white outline-none focus:border-emerald-500/60"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="mb-1.5 block text-xs font-medium text-zinc-400">
-              Biografía / Metodología
-            </label>
-            <textarea
-              rows={3}
-              value={bio}
-              onChange={(e) => setBio(e.target.value)}
-              placeholder="Describe tu metodología y cómo ayudas a tus alumnos..."
-              className="w-full rounded-xl border border-white/10 bg-[#060607] p-3.5 text-sm text-white outline-none focus:border-emerald-500/60"
-            />
-          </div>
-
-          <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#060607] p-3.5">
-            <div>
-              <p className="text-xs font-medium text-white">
-                Visible en el directorio &ldquo;Buscar Coach&rdquo;
-              </p>
-              <p className="text-[11px] text-zinc-500">
-                Permite que alumnos nuevos vean tus diplomas y te contacten.
-              </p>
-            </div>
-            <input
-              type="checkbox"
-              checked={acceptingStudents}
-              onChange={(e) => setAcceptingStudents(e.target.checked)}
-              className="h-5 w-5 accent-emerald-500"
-            />
-          </label>
-
-          <button
-            type="submit"
-            className="inline-flex h-11 items-center gap-2 rounded-full bg-white px-6 text-xs font-semibold text-zinc-950 transition hover:bg-zinc-200"
+          {/* Full-Screen Mobile / Modal: Editar Perfil Público */}
+          <ResponsiveModal
+            open={editProfileModalOpen}
+            onClose={() => setEditProfileModalOpen(false)}
+            title="Editar Perfil Público"
+            subtitle="Actualiza cómo te ven alumnos y clientes potenciales"
+            icon={
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-400">
+                <User className="h-4 w-4" />
+              </span>
+            }
+            maxWidthClass="sm:max-w-2xl"
+            footer={
+              <Button
+                type="submit"
+                form="coach-public-profile-form"
+                variant="primary"
+                size="lg"
+                fullWidth
+              >
+                <Save className="h-4 w-4" />
+                Guardar cambios
+              </Button>
+            }
           >
-            <Save className="h-4 w-4" />
-            Guardar cambios
-          </button>
-        </form>
+            <form
+              id="coach-public-profile-form"
+              onSubmit={handleSave}
+              className="space-y-4"
+            >
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+                  Nombre completo
+                </label>
+                <input
+                  type="text"
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  className={UI_INPUT.base}
+                />
+              </div>
+
+              <GymCatalogSelector
+                value={brandName}
+                required={false}
+                label="Marca / Gimnasio"
+                onChange={(name, meta) => {
+                  setBrandName(name);
+                  setIsCustomGym(Boolean(meta?.isCustom));
+                  setCustomGymCity(meta?.customCity || "");
+                }}
+              />
+
+              <CoachSpecialtySelector
+                value={specialty}
+                onChange={setSpecialty}
+                label="Especialidades"
+              />
+
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+                    Teléfono / WhatsApp
+                  </label>
+                  <input
+                    type="text"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    className={UI_INPUT.base}
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+                    Ciudad / Modalidad
+                  </label>
+                  <input
+                    type="text"
+                    value={city}
+                    onChange={(e) => setCity(e.target.value)}
+                    placeholder="Ej. CDMX (Online y Presencial)"
+                    className={UI_INPUT.base}
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+                    Años de experiencia
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    max="50"
+                    value={yearsExperience}
+                    onChange={(e) => setYearsExperience(e.target.value)}
+                    className={UI_INPUT.base}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+                  Biografía / Metodología
+                </label>
+                <textarea
+                  rows={3}
+                  value={bio}
+                  onChange={(e) => setBio(e.target.value)}
+                  placeholder="Describe tu metodología y cómo ayudas a tus alumnos..."
+                  className={UI_INPUT.textarea}
+                />
+              </div>
+
+              <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#060607] p-3.5">
+                <div>
+                  <p className="text-xs font-medium text-white">
+                    Visible en el directorio &ldquo;Buscar Coach&rdquo;
+                  </p>
+                  <p className="text-[11px] text-zinc-500">
+                    Permite que alumnos nuevos vean tus diplomas y te contacten.
+                  </p>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={acceptingStudents}
+                  onChange={(e) => setAcceptingStudents(e.target.checked)}
+                  className="h-5 w-5 accent-emerald-500"
+                />
+              </label>
+            </form>
+          </ResponsiveModal>
+        </div>
       )}
 
       {/* TAB 2: DIPLOMAS */}

@@ -56,6 +56,7 @@ export function DynamicBannerHeader({
     role === "coach" ? updateCoachProfile : updateStudentProfile;
 
   // Cover modal state
+  const [bannerMenuOpen, setBannerMenuOpen] = useState(false);
   const [coverModalOpen, setCoverModalOpen] = useState(false);
   const [coverFilter, setCoverFilter] = useState<
     "all" | "mujer" | "hombre" | "coaching" | "nutricion"
@@ -228,65 +229,88 @@ export function DynamicBannerHeader({
 
   return (
     <>
-      <div className="overflow-hidden rounded-xl border border-white/[0.08] bg-[#0e0f12]">
-        {/* 100% Unobstructed Mobile-First Cover Photo (Zero buttons over the image) */}
-        <div className="h-28 w-full overflow-hidden bg-[#060607] sm:h-40">
+      <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0e0f12]">
+        {/* Cover Photo with a single discreet customize button in top-right */}
+        <div className="relative h-28 w-full overflow-hidden bg-[#060607] sm:h-40">
           <img
             src={resolvedCover.url}
             alt="Portada motivacional de perfil"
             className={`h-full w-full object-cover ${resolvedCover.position}`}
           />
+
+          <div className="absolute right-2.5 top-2.5 z-20">
+            <button
+              type="button"
+              onClick={() => setBannerMenuOpen((o) => !o)}
+              aria-label="Personalizar portada y frase"
+              aria-expanded={bannerMenuOpen}
+              title="Personalizar portada y frase"
+              className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/15 bg-black/55 text-zinc-200 backdrop-blur-md transition hover:border-emerald-400/50 hover:bg-black/75 hover:text-white"
+            >
+              <PencilLine className="h-3.5 w-3.5" />
+            </button>
+
+            {bannerMenuOpen && (
+              <>
+                <div
+                  aria-hidden="true"
+                  onClick={() => setBannerMenuOpen(false)}
+                  className="fixed inset-0 z-10"
+                />
+                <div className="absolute right-0 z-20 mt-1.5 w-48 overflow-hidden rounded-xl border border-white/12 bg-[#111317] p-1 shadow-2xl">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBannerMenuOpen(false);
+                      setCoverError(null);
+                      setCoverModalOpen(true);
+                    }}
+                    className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-zinc-200 transition hover:bg-white/[0.06] hover:text-white"
+                  >
+                    <ImageIcon className="h-3.5 w-3.5 text-emerald-400" />
+                    Cambiar portada
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBannerMenuOpen(false);
+                      setCustomDraft(profile.custom_motivational_quote || "");
+                      setQuoteModalOpen(true);
+                    }}
+                    className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-zinc-200 transition hover:bg-white/[0.06] hover:text-white"
+                  >
+                    <PencilLine className="h-3.5 w-3.5 text-emerald-400" />
+                    Editar frase
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBannerMenuOpen(false);
+                      handleRotateQuote();
+                    }}
+                    className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-zinc-200 transition hover:bg-white/[0.06] hover:text-white"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5 text-emerald-400" />
+                    Nueva frase aleatoria
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
         </div>
 
-        {/* Clean Typographic Block Below Photo */}
-        <div className="flex flex-col justify-between gap-3 p-3.5 sm:flex-row sm:items-end sm:gap-4 sm:p-5">
-          <div className="min-w-0 flex-1 space-y-1.5">
+        {/* Clean Typographic Block Below Photo — Zero Clutter */}
+        <div className="flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-end sm:gap-4 sm:p-5">
+          <div className="min-w-0 flex-1 space-y-1">
             <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-emerald-400">
               {eyebrow}
             </p>
-            <h1 className="text-xl font-semibold tracking-[-0.03em] text-white sm:text-3xl">
+            <h1 className="text-xl font-bold tracking-tight text-white sm:text-2xl">
               {title}
             </h1>
-
-            {/* Dynamic Motivational Quote + Compact Single-Row Controls */}
-            <div className="space-y-2 pt-0.5">
-              <p className="line-clamp-2 text-xs leading-relaxed text-zinc-400 sm:text-sm">
-                &ldquo;{activeQuoteText}&rdquo;
-              </p>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={handleRotateQuote}
-                  title="Cambiar frase"
-                  aria-label="Cambiar frase"
-                  className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/[0.03] text-zinc-400 transition hover:border-white/25 hover:text-white"
-                >
-                  <RefreshCw className="h-3 w-3 text-emerald-400" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCustomDraft(profile.custom_motivational_quote || "");
-                    setQuoteModalOpen(true);
-                  }}
-                  className="inline-flex h-7 items-center gap-1 rounded-full border border-white/10 bg-white/[0.03] px-2.5 text-[11px] font-medium text-zinc-400 transition hover:border-white/25 hover:text-white"
-                >
-                  <PencilLine className="h-3 w-3" />
-                  Frase
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCoverError(null);
-                    setCoverModalOpen(true);
-                  }}
-                  className="inline-flex h-7 items-center gap-1 rounded-full border border-white/10 bg-white/[0.03] px-2.5 text-[11px] font-medium text-zinc-400 transition hover:border-white/25 hover:text-white"
-                >
-                  <ImageIcon className="h-3 w-3" />
-                  Portada
-                </button>
-              </div>
-            </div>
+            <p className="line-clamp-2 text-xs leading-relaxed text-zinc-400 sm:text-sm">
+              &ldquo;{activeQuoteText}&rdquo;
+            </p>
           </div>
 
           {actions && (

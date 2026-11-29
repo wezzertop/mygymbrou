@@ -20,6 +20,7 @@ import { CertificationCategory, CoachCertification } from "@/types/database";
 import { createClient } from "@/lib/supabase/client";
 import { DiplomaViewerModal } from "@/components/DiplomaViewerModal";
 import { CertifiedCoachBadge } from "@/components/VerificationBadge";
+import { Button, ResponsiveModal, UI_INPUT, UI_TEXT } from "@/components/ui";
 
 const CATEGORY_OPTIONS: { value: CertificationCategory; label: string }[] = [
   { value: "entrenamiento", label: "Entrenamiento / Fuerza" },
@@ -170,23 +171,18 @@ export function CoachCertificationsManager() {
 
         <div className="flex items-center gap-2">
           <CertifiedCoachBadge diplomaCount={myCertifications.length} />
-          <button
+          <Button
             type="button"
-            onClick={() => setShowForm((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-white hover:bg-zinc-200 px-3.5 py-2 text-xs font-bold text-zinc-950 transition "
+            variant="primary"
+            size="sm"
+            onClick={() => {
+              setError(null);
+              setShowForm(true);
+            }}
           >
-            {showForm ? (
-              <>
-                <X className="h-3.5 w-3.5" />
-                Cerrar
-              </>
-            ) : (
-              <>
-                <Plus className="h-3.5 w-3.5" />
-                Subir Diploma
-              </>
-            )}
-          </button>
+            <Plus className="h-3.5 w-3.5" />
+            Subir Diploma
+          </Button>
         </div>
       </div>
 
@@ -197,24 +193,50 @@ export function CoachCertificationsManager() {
         </div>
       )}
 
-      {showForm && (
+      <ResponsiveModal
+        open={showForm}
+        onClose={() => setShowForm(false)}
+        title="Nuevo Diploma o Certificado"
+        subtitle="Sube tu título en PDF o imagen. Será visible en tu perfil público de Coach."
+        icon={<Award className="h-5 w-5 text-emerald-400" />}
+        maxWidthClass="sm:max-w-2xl"
+        footer={
+          <div className="flex w-full items-center justify-end gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              size="md"
+              onClick={() => setShowForm(false)}
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="submit"
+              form="coach-cert-form"
+              variant="emerald"
+              size="md"
+              disabled={uploading}
+            >
+              <Award className="h-4 w-4" />
+              {uploading ? "Subiendo..." : "Publicar Diploma"}
+            </Button>
+          </div>
+        }
+      >
         <form
+          id="coach-cert-form"
           onSubmit={handleAddCert}
-          className="space-y-4 rounded-xl border border-white/15 bg-[#060607] p-5"
+          className="space-y-4"
         >
-          <p className="text-xs font-bold uppercase tracking-wider text-cyan-400">
-            Nuevo Diploma o Certificado
-          </p>
-
           {error && (
             <p className="rounded-xl border border-rose-500/40 bg-rose-500/15 px-3 py-2 text-xs font-semibold text-rose-300">
               {error}
             </p>
           )}
 
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3.5 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-zinc-300">
+              <label className={UI_TEXT.label}>
                 Nombre del diploma / certificación *
               </label>
               <input
@@ -223,11 +245,11 @@ export function CoachCertificationsManager() {
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="Ej. Certificación Internacional NSCA-CPT"
-                className="w-full rounded-xl border border-white/15 bg-[#0e0f12] px-3 py-2 text-xs text-white outline-none focus:border-emerald-500"
+                className={UI_INPUT.base}
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-zinc-300">
+              <label className={UI_TEXT.label}>
                 Institución / Federación emisora *
               </label>
               <input
@@ -236,22 +258,20 @@ export function CoachCertificationsManager() {
                 value={institution}
                 onChange={(e) => setInstitution(e.target.value)}
                 placeholder="Ej. NSCA, ISAK, Universidad..."
-                className="w-full rounded-xl border border-white/15 bg-[#0e0f12] px-3 py-2 text-xs text-white outline-none focus:border-emerald-500"
+                className={UI_INPUT.base}
               />
             </div>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3.5 sm:grid-cols-3">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-zinc-300">
-                Categoría
-              </label>
+              <label className={UI_TEXT.label}>Categoría</label>
               <select
                 value={category}
                 onChange={(e) =>
                   setCategory(e.target.value as CertificationCategory)
                 }
-                className="w-full rounded-xl border border-white/15 bg-[#0e0f12] px-3 py-2 text-xs text-white"
+                className={UI_INPUT.base}
               >
                 {CATEGORY_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
@@ -261,33 +281,30 @@ export function CoachCertificationsManager() {
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-zinc-300">
-                Año de emisión
-              </label>
+              <label className={UI_TEXT.label}>Año de emisión</label>
               <input
                 type="number"
                 min={1980}
                 max={2035}
                 value={issueYear}
                 onChange={(e) => setIssueYear(e.target.value)}
-                className="w-full rounded-xl border border-white/15 bg-[#0e0f12] px-3 py-2 text-xs text-white"
+                className={UI_INPUT.base}
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-zinc-300">
-                Folio / Cédula (opcional)
-              </label>
+              <label className={UI_TEXT.label}>Folio / Cédula (opcional)</label>
               <input
                 type="text"
                 value={credentialId}
                 onChange={(e) => setCredentialId(e.target.value)}
                 placeholder="Ej. ISAK-L2-88412"
-                className="w-full rounded-xl border border-white/15 bg-[#0e0f12] px-3 py-2 text-xs text-white"
+                className={UI_INPUT.base}
               />
             </div>
           </div>
 
           <div>
+            <label className={UI_TEXT.label}>Archivo del diploma *</label>
             <input
               ref={fileInputRef}
               type="file"
@@ -298,7 +315,7 @@ export function CoachCertificationsManager() {
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="flex w-full flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-white/15 bg-[#0e0f12] px-4 py-5 text-center transition hover:border-emerald-500/60"
+              className="flex w-full flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-white/15 bg-[#060607] px-4 py-6 text-center transition hover:border-emerald-500/60"
             >
               <FileUp className="h-6 w-6 text-emerald-400" />
               <p className="text-xs font-bold text-white">
@@ -311,26 +328,8 @@ export function CoachCertificationsManager() {
               </p>
             </button>
           </div>
-
-          <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => setShowForm(false)}
-              className="rounded-xl border border-white/15 px-4 py-2 text-xs font-semibold text-zinc-300 hover:bg-white/[0.06]"
-            >
-              Cancelar
-            </button>
-            <button
-              type="submit"
-              disabled={uploading}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-bold text-zinc-950 transition hover:bg-emerald-400 disabled:opacity-50"
-            >
-              <Award className="h-4 w-4" />
-              {uploading ? "Subiendo..." : "Publicar Diploma"}
-            </button>
-          </div>
         </form>
-      )}
+      </ResponsiveModal>
 
       {/* Existing Diplomas List */}
       {myCertifications.length === 0 ? (
