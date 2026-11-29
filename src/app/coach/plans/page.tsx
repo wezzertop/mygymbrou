@@ -64,6 +64,8 @@ function CoachPlansContent() {
   } = useApp();
 
   const [tab, setTab] = useState<"subscriptions" | "diets" | "saas">(initialTab);
+  const [newPlanModalOpen, setNewPlanModalOpen] = useState(false);
+  const [newDietModalOpen, setNewDietModalOpen] = useState(false);
   const currentSaasPlan = getSaasPlanById(coachProfile.saas_plan_tier);
   const occupiedSlots = students.filter(
     (s) =>
@@ -375,6 +377,7 @@ function CoachPlansContent() {
     e.preventDefault();
     if (!name.trim()) return;
     if (packageLimitReached) {
+      setNewPlanModalOpen(false);
       setUpgradeReason("packages");
       setTab("saas");
       notify(
@@ -397,6 +400,7 @@ function CoachPlansContent() {
     });
     setName("");
     setDescription("");
+    setNewPlanModalOpen(false);
     notify("Plan de suscripción creado y disponible para asignar.");
   };
 
@@ -404,6 +408,7 @@ function CoachPlansContent() {
     e.preventDefault();
     if (!dTitle.trim()) return;
     if (dietLimitReached && planCaps.maxDietTemplates !== null) {
+      setNewDietModalOpen(false);
       setUpgradeReason("diets");
       setTab("saas");
       notify(
@@ -441,6 +446,7 @@ function CoachPlansContent() {
     });
     setDTitle("");
     setDImageUrl("");
+    setNewDietModalOpen(false);
     notify("Plantilla de dieta guardada con éxito.");
   };
 
@@ -740,142 +746,52 @@ function CoachPlansContent() {
           <CoachReferralsCard />
         </div>
       ) : tab === "subscriptions" ? (
-        <div className="space-y-6">
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          {/* Creator Form */}
-          <form
-            onSubmit={handleCreateSubPlan}
-            className="min-w-0 space-y-3.5 rounded-xl border border-white/[0.08] bg-[#0e0f12] p-4 sm:space-y-4 sm:p-5 lg:col-span-5"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="flex items-center gap-2 text-base font-semibold text-white">
-                <Plus className="h-4 w-4 text-emerald-400" />
-                Nuevo plan
+        <div className="space-y-4">
+          <StepGuideCard
+            storageKey="coach_plans"
+            heading="Tus planes en 3 pasos"
+            steps={[
+              {
+                title: "Crea tu paquete",
+                description: "Define precio, duración y módulos incluidos.",
+                icon: <CreditCard className="h-4 w-4" />,
+              },
+              {
+                title: "Asigna al alumno",
+                description: "Elige a quién aplicarlo y su corte se calcula solo.",
+                icon: <UserCheck className="h-4 w-4" />,
+              },
+              {
+                title: "Edita cuando crezcas",
+                description: "Actualiza tarifas sin afectar historial previo.",
+                icon: <Pencil className="h-4 w-4" />,
+              },
+            ]}
+          />
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <h2 className="text-base font-semibold text-white">
+                Mis planes de asesoría
               </h2>
-              <span className="rounded-full border border-white/10 bg-[#060607] px-2.5 py-0.5 text-[11px] font-medium text-emerald-400">
+              <span className="rounded-full border border-white/10 bg-[#0e0f12] px-2.5 py-0.5 text-[11px] font-medium text-emerald-400">
                 {planCaps.maxSubscriptionPackages === null
                   ? `${subscriptionPlans.length} / ∞`
                   : `${subscriptionPlans.length}/${planCaps.maxSubscriptionPackages}`}
               </span>
             </div>
-
-            <div>
-              <label className="mb-1.5 block text-xs font-medium text-zinc-300">
-                Nombre *
-              </label>
-              <input
-                type="text"
-                required
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Ej. Plan Trimestral VIP"
-                className={UI_INPUT.base}
-              />
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs text-zinc-300">
-                Descripción
-              </label>
-              <textarea
-                rows={2}
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder="Ej. Nutrición, rutinas y seguimiento semanal."
-                className="w-full rounded-xl border border-white/15 bg-[#060607] p-2.5 text-xs text-white"
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="mb-1 block text-xs text-zinc-300">
-                  Precio ($)
-                </label>
-                <input
-                  type="number"
-                  required
-                  value={price}
-                  onChange={(e) => setPrice(e.target.value)}
-                  className="w-full rounded-xl border border-white/15 bg-[#060607] px-3 py-2.5 text-sm text-white"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs text-zinc-300">
-                  Duración
-                </label>
-                <select
-                  value={durationDays}
-                  onChange={(e) => setDurationDays(e.target.value)}
-                  className="w-full rounded-xl border border-white/15 bg-[#060607] px-3 py-2.5 text-sm text-white"
-                >
-                  <option value="7">7 días</option>
-                  <option value="15">15 días</option>
-                  <option value="30">30 días (Mes)</option>
-                  <option value="90">90 días (Trim.)</option>
-                </select>
-              </div>
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs text-zinc-300">
-                Modalidad
-              </label>
-              <select
-                value={coachingMode}
-                onChange={(e) =>
-                  setCoachingMode(e.target.value as CoachingMode)
-                }
-                className="w-full rounded-xl border border-white/15 bg-[#060607] px-3 py-2.5 text-xs text-white"
-              >
-                <option value="none">Sin sesiones 1:1 (Solo app)</option>
-                <option value="intermittent">Coach Online Intermitente</option>
-                <option value="in_person">Coach Presencial</option>
-              </select>
-            </div>
-
-            <div className="space-y-2 rounded-xl border border-white/[0.08] bg-[#060607] p-3 text-xs">
-              <p className="font-semibold text-zinc-300">
-                Módulos incluidos:
-              </p>
-              <label className="flex cursor-pointer items-center gap-2.5">
-                <input
-                  type="checkbox"
-                  checked={includesNutrition}
-                  onChange={(e) => setIncludesNutrition(e.target.checked)}
-                  className="h-4 w-4 rounded text-emerald-500"
-                />
-                <span>Plan nutricional</span>
-              </label>
-              <label className="flex cursor-pointer items-center gap-2.5">
-                <input
-                  type="checkbox"
-                  checked={includesWorkouts}
-                  onChange={(e) => setIncludesWorkouts(e.target.checked)}
-                  className="h-4 w-4 rounded text-emerald-500"
-                />
-                <span>Rutinas guiadas</span>
-              </label>
-              <label className="flex cursor-pointer items-center gap-2.5">
-                <input
-                  type="checkbox"
-                  checked={includesAssessments}
-                  onChange={(e) => setIncludesAssessments(e.target.checked)}
-                  className="h-4 w-4 rounded text-emerald-500"
-                />
-                <span>Evaluaciones</span>
-              </label>
-            </div>
-
-            <button
-              type="submit"
-              className="w-full rounded-xl bg-white py-3 text-xs font-bold text-zinc-950 transition hover:bg-zinc-200"
+            <Button
+              variant="emerald"
+              size="sm"
+              onClick={() => setNewPlanModalOpen(true)}
             >
-              Guardar plan
-            </button>
-          </form>
+              <Plus className="h-4 w-4" />
+              Nuevo plan
+            </Button>
+          </div>
 
           {/* Existing Plans List */}
-          <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 lg:col-span-7">
+          <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {subscriptionPlans.map((plan) => (
               <div
                 key={plan.id}
@@ -997,174 +913,52 @@ function CoachPlansContent() {
             ))}
           </div>
         </div>
-        <StepGuideCard
-          heading="Tus planes de asesoría en 3 pasos"
-          steps={[
-            {
-              title: "Define precio y módulos",
-              description: "Elige si incluye rutinas, nutrición, evaluaciones o sesiones 1:1.",
-            },
-            {
-              title: "Asígnalo a tus alumnos",
-              description: "Selecciona el alumno y la fecha de corte se calcula automáticamente.",
-            },
-            {
-              title: "Actualiza sin perder historial",
-              description: "Edita precios o beneficios cuando crezcas sin alterar registros previos.",
-            },
-          ]}
-        />
-        </div>
       ) : (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <form
-            onSubmit={handleCreateDietTemplate}
-            className="min-w-0 space-y-4 rounded-xl border border-white/[0.08] bg-[#0e0f12] p-4 sm:p-5 lg:col-span-5"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="flex items-center gap-2 text-base font-semibold text-white">
-                <Plus className="h-4 w-4 text-emerald-400" />
-                Nueva Plantilla de Dieta
+        <div className="space-y-4">
+          <StepGuideCard
+            storageKey="coach_diets"
+            heading="Tus dietas en 3 pasos"
+            steps={[
+              {
+                title: "Crea tu plantilla",
+                description: "Define calorías, macros, agua y desayuno base.",
+                icon: <Utensils className="h-4 w-4" />,
+              },
+              {
+                title: "Agrega foto opcional",
+                description: "Sube una imagen de referencia visible para el alumno.",
+                icon: <ImageIcon className="h-4 w-4" />,
+              },
+              {
+                title: "Asigna en 1 toque",
+                description: "Envíala al alumno seleccionado desde la lista.",
+                icon: <UserCheck className="h-4 w-4" />,
+              },
+            ]}
+          />
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <h2 className="text-base font-semibold text-white">
+                Plantillas nutricionales
               </h2>
-              <span className="rounded-full border border-white/10 bg-[#060607] px-2.5 py-0.5 text-[11px] font-medium text-emerald-400">
+              <span className="rounded-full border border-white/10 bg-[#0e0f12] px-2.5 py-0.5 text-[11px] font-medium text-emerald-400">
                 {planCaps.maxDietTemplates === null
                   ? `${dietTemplatesCount} / ∞`
                   : `${dietTemplatesCount}/${planCaps.maxDietTemplates}`}
               </span>
             </div>
-
-            <div>
-              <label className="mb-1.5 block text-xs font-medium text-zinc-300">
-                Nombre del plan nutricional *
-              </label>
-              <input
-                type="text"
-                required
-                value={dTitle}
-                onChange={(e) => setDTitle(e.target.value)}
-                placeholder="Ej. Definición Moderada 1,900 kcal"
-                className={UI_INPUT.base}
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="mb-1 block text-xs text-zinc-400">
-                  Calorías / día
-                </label>
-                <input
-                  type="number"
-                  value={dCals}
-                  onChange={(e) => setDCals(e.target.value)}
-                  className="w-full rounded-xl border border-white/15 bg-[#060607] px-3 py-2.5 text-sm text-white"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs text-zinc-400">
-                  Agua (Litros)
-                </label>
-                <input
-                  type="number"
-                  step="0.1"
-                  value={dWater}
-                  onChange={(e) => setDWater(e.target.value)}
-                  className="w-full rounded-xl border border-white/15 bg-[#060607] px-3 py-2.5 text-sm text-white"
-                />
-              </div>
-            </div>
-            <div className="grid grid-cols-3 gap-2">
-              <div>
-                <label className="mb-1 block text-[11px] text-zinc-400">
-                  Proteína (g)
-                </label>
-                <input
-                  type="number"
-                  value={dProt}
-                  onChange={(e) => setDProt(e.target.value)}
-                  className="w-full rounded-xl border border-white/15 bg-[#060607] px-2.5 py-2 text-xs text-white"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-[11px] text-zinc-400">
-                  Carbs (g)
-                </label>
-                <input
-                  type="number"
-                  value={dCarbs}
-                  onChange={(e) => setDCarbs(e.target.value)}
-                  className="w-full rounded-xl border border-white/15 bg-[#060607] px-2.5 py-2 text-xs text-white"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-[11px] text-zinc-400">
-                  Grasas (g)
-                </label>
-                <input
-                  type="number"
-                  value={dFats}
-                  onChange={(e) => setDFats(e.target.value)}
-                  className="w-full rounded-xl border border-white/15 bg-[#060607] px-2.5 py-2 text-xs text-white"
-                />
-              </div>
-            </div>
-            <div>
-              <label className="mb-1 block text-xs text-zinc-400">
-                Desayuno base
-              </label>
-              <textarea
-                rows={2}
-                value={dMealDesc}
-                onChange={(e) => setDMealDesc(e.target.value)}
-                className="w-full rounded-xl border border-white/15 bg-[#060607] p-2.5 text-xs text-white"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs text-zinc-400">
-                Imagen de referencia / platillo (visible para el alumno)
-              </label>
-              <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-white/15 bg-[#060607] px-3 py-3 text-xs font-medium text-zinc-300 transition hover:border-emerald-500/50 hover:text-white">
-                <Upload className="h-4 w-4 text-emerald-400" />
-                <span>
-                  {uploadingDietImg
-                    ? "Subiendo imagen..."
-                    : dImageUrl
-                    ? "Cambiar imagen adjunta"
-                    : "Subir imagen (JPG, PNG, WEBP · máx. 5 MB)"}
-                </span>
-                <input
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  onChange={handleDietImageUpload}
-                  className="hidden"
-                />
-              </label>
-              {dImageUrl && (
-                <div className="relative mt-2 overflow-hidden rounded-xl border border-white/10">
-                  <img
-                    src={dImageUrl}
-                    alt="Vista previa de plantilla de dieta"
-                    className="h-28 w-full object-cover"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setDImageUrl("")}
-                    aria-label="Quitar imagen"
-                    className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/75 text-white hover:bg-rose-500"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              )}
-            </div>
-            <button
-              type="submit"
-              disabled={uploadingDietImg}
-              className="w-full rounded-xl bg-emerald-500 py-3 text-xs font-bold text-[#0a0a0a] transition hover:bg-emerald-400 disabled:opacity-50"
+            <Button
+              variant="emerald"
+              size="sm"
+              onClick={() => setNewDietModalOpen(true)}
             >
-              Guardar Plantilla de Dieta
-            </button>
-          </form>
+              <Plus className="h-4 w-4" />
+              Nueva dieta
+            </Button>
+          </div>
 
-          <div className="space-y-3 lg:col-span-7">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {nutritionPlans.map((plan) => (
               <div
                 key={plan.id}
@@ -1368,6 +1162,299 @@ function CoachPlansContent() {
           </div>
         </div>
       )}
+
+      {/* Modal: Crear Nuevo Plan del Coach (Pantalla completa en móvil) */}
+      <ResponsiveModal
+        open={newPlanModalOpen}
+        onClose={() => setNewPlanModalOpen(false)}
+        title="Nuevo plan de asesoría"
+        subtitle="Define precio, duración y módulos incluidos"
+        icon={
+          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-400">
+            <CreditCard className="h-4 w-4" />
+          </span>
+        }
+        maxWidthClass="sm:max-w-lg"
+        footer={
+          <Button
+            type="submit"
+            form="new-coach-plan-form"
+            variant="primary"
+            size="lg"
+            fullWidth
+          >
+            Guardar plan
+          </Button>
+        }
+      >
+        <form
+          id="new-coach-plan-form"
+          onSubmit={handleCreateSubPlan}
+          className="space-y-4"
+        >
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+              Nombre *
+            </label>
+            <input
+              type="text"
+              required
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Ej. Plan Trimestral VIP"
+              className={UI_INPUT.base}
+            />
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+              Descripción
+            </label>
+            <textarea
+              rows={3}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Ej. Nutrición, rutinas y seguimiento semanal."
+              className={UI_INPUT.textarea}
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+                Precio ($)
+              </label>
+              <input
+                type="number"
+                required
+                value={price}
+                onChange={(e) => setPrice(e.target.value)}
+                className={UI_INPUT.base}
+              />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+                Duración
+              </label>
+              <select
+                value={durationDays}
+                onChange={(e) => setDurationDays(e.target.value)}
+                className={UI_INPUT.select}
+              >
+                <option value="7">7 días</option>
+                <option value="15">15 días</option>
+                <option value="30">30 días (Mes)</option>
+                <option value="90">90 días (Trim.)</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+              Modalidad
+            </label>
+            <select
+              value={coachingMode}
+              onChange={(e) => setCoachingMode(e.target.value as CoachingMode)}
+              className={UI_INPUT.select}
+            >
+              <option value="none">Sin sesiones 1:1 (Solo app)</option>
+              <option value="intermittent">Coach Online Intermitente</option>
+              <option value="in_person">Coach Presencial</option>
+            </select>
+          </div>
+
+          <div className="space-y-2.5 rounded-xl border border-white/[0.08] bg-[#060607] p-3.5 text-xs">
+            <p className="font-semibold text-zinc-300">Módulos incluidos:</p>
+            <label className="flex cursor-pointer items-center gap-2.5">
+              <input
+                type="checkbox"
+                checked={includesNutrition}
+                onChange={(e) => setIncludesNutrition(e.target.checked)}
+                className="h-4 w-4 rounded accent-emerald-500"
+              />
+              <span>Plan nutricional</span>
+            </label>
+            <label className="flex cursor-pointer items-center gap-2.5">
+              <input
+                type="checkbox"
+                checked={includesWorkouts}
+                onChange={(e) => setIncludesWorkouts(e.target.checked)}
+                className="h-4 w-4 rounded accent-emerald-500"
+              />
+              <span>Rutinas guiadas</span>
+            </label>
+            <label className="flex cursor-pointer items-center gap-2.5">
+              <input
+                type="checkbox"
+                checked={includesAssessments}
+                onChange={(e) => setIncludesAssessments(e.target.checked)}
+                className="h-4 w-4 rounded accent-emerald-500"
+              />
+              <span>Evaluaciones</span>
+            </label>
+          </div>
+        </form>
+      </ResponsiveModal>
+
+      {/* Modal: Crear Nueva Plantilla de Dieta (Pantalla completa en móvil) */}
+      <ResponsiveModal
+        open={newDietModalOpen}
+        onClose={() => setNewDietModalOpen(false)}
+        title="Nueva Plantilla de Dieta"
+        subtitle="Configura calorías, macros e imagen de referencia"
+        icon={
+          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-400">
+            <Utensils className="h-4 w-4" />
+          </span>
+        }
+        maxWidthClass="sm:max-w-lg"
+        footer={
+          <Button
+            type="submit"
+            form="new-coach-diet-form"
+            variant="emerald"
+            size="lg"
+            fullWidth
+            disabled={uploadingDietImg}
+          >
+            {uploadingDietImg ? "Subiendo imagen..." : "Guardar Plantilla de Dieta"}
+          </Button>
+        }
+      >
+        <form
+          id="new-coach-diet-form"
+          onSubmit={handleCreateDietTemplate}
+          className="space-y-4"
+        >
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+              Nombre del plan nutricional *
+            </label>
+            <input
+              type="text"
+              required
+              value={dTitle}
+              onChange={(e) => setDTitle(e.target.value)}
+              placeholder="Ej. Definición Moderada 1,900 kcal"
+              className={UI_INPUT.base}
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+                Calorías / día
+              </label>
+              <input
+                type="number"
+                value={dCals}
+                onChange={(e) => setDCals(e.target.value)}
+                className={UI_INPUT.base}
+              />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+                Agua (Litros)
+              </label>
+              <input
+                type="number"
+                step="0.1"
+                value={dWater}
+                onChange={(e) => setDWater(e.target.value)}
+                className={UI_INPUT.base}
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2.5">
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+                Proteína (g)
+              </label>
+              <input
+                type="number"
+                value={dProt}
+                onChange={(e) => setDProt(e.target.value)}
+                className={UI_INPUT.base}
+              />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+                Carbs (g)
+              </label>
+              <input
+                type="number"
+                value={dCarbs}
+                onChange={(e) => setDCarbs(e.target.value)}
+                className={UI_INPUT.base}
+              />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+                Grasas (g)
+              </label>
+              <input
+                type="number"
+                value={dFats}
+                onChange={(e) => setDFats(e.target.value)}
+                className={UI_INPUT.base}
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+              Desayuno base
+            </label>
+            <textarea
+              rows={3}
+              value={dMealDesc}
+              onChange={(e) => setDMealDesc(e.target.value)}
+              className={UI_INPUT.textarea}
+            />
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+              Imagen de referencia / platillo (opcional)
+            </label>
+            <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-white/15 bg-[#060607] px-3 py-3.5 text-xs font-medium text-zinc-300 transition hover:border-emerald-500/50 hover:text-white">
+              <Upload className="h-4 w-4 text-emerald-400" />
+              <span>
+                {uploadingDietImg
+                  ? "Subiendo imagen..."
+                  : dImageUrl
+                  ? "Cambiar imagen adjunta"
+                  : "Subir imagen (JPG, PNG, WEBP · máx. 5 MB)"}
+              </span>
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={handleDietImageUpload}
+                className="hidden"
+              />
+            </label>
+            {dImageUrl && (
+              <div className="relative mt-2.5 overflow-hidden rounded-xl border border-white/10">
+                <img
+                  src={dImageUrl}
+                  alt="Vista previa de plantilla de dieta"
+                  className="h-32 w-full object-cover"
+                />
+                <button
+                  type="button"
+                  onClick={() => setDImageUrl("")}
+                  aria-label="Quitar imagen"
+                  className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/75 text-white hover:bg-rose-500"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
+          </div>
+        </form>
+      </ResponsiveModal>
 
       {/* Modal: Editar Plan del Coach */}
       <ResponsiveModal

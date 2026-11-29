@@ -210,6 +210,28 @@ function CoachStudentsContent() {
       )}
 
       {/* Search & Filter */}
+      <StepGuideCard
+        storageKey="coach_students"
+        heading="Tu cartera en 3 pasos"
+        steps={[
+          {
+            title: "Invita o vincula",
+            description: "Busca por @usuario o manda enlace de activación.",
+            icon: <UserPlus className="h-4 w-4" />,
+          },
+          {
+            title: "Toca una tarjeta",
+            description: "Abre el expediente completo con medidas y rutina.",
+            icon: <ChevronRight className="h-4 w-4" />,
+          },
+          {
+            title: "Controla estados",
+            description: "Filtra activos, pendientes o por vencer.",
+            icon: <CheckCircle2 className="h-4 w-4" />,
+          },
+        ]}
+      />
+
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
@@ -392,24 +414,6 @@ function CoachStudentsContent() {
           );
         })}
       </div>
-
-      <StepGuideCard
-        heading="Gestiona tu cartera en 3 pasos"
-        steps={[
-          {
-            title: "Invita o vincula alumnos",
-            description: "Búscalos por @usuario o envíales un enlace directo de activación.",
-          },
-          {
-            title: "Toca cualquier tarjeta",
-            description: "Abre el expediente completo para ver medidas, rutinas y dieta.",
-          },
-          {
-            title: "Controla cortes y bajas",
-            description: "Filtra por activos, pendientes o por vencer para renovar a tiempo.",
-          },
-        ]}
-      />
 
       {filtered.length === 0 && (
         <div className="rounded-xl border border-dashed border-white/[0.08] bg-[#0e0f12]/40 p-8 text-center">

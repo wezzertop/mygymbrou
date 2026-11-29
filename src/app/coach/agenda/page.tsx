@@ -359,6 +359,28 @@ function CoachAgendaContent() {
         </div>
       )}
 
+      <StepGuideCard
+        storageKey="coach_agenda"
+        heading="Agenda en 3 pasos"
+        steps={[
+          {
+            title: "Explora el calendario",
+            description: "Toca cualquier día para ver citas y rutinas.",
+            icon: <Clock className="h-4 w-4" />,
+          },
+          {
+            title: "Agenda en 1 toque",
+            description: "Abre el modal para elegir alumno, fecha y lugar.",
+            icon: <CalendarPlus className="h-4 w-4" />,
+          },
+          {
+            title: "Marca completada",
+            description: "Cierra cada consulta para llevar tu historial.",
+            icon: <CheckCircle2 className="h-4 w-4" />,
+          },
+        ]}
+      />
+
       {/* Legend — Styled Capsules */}
       <div className="flex flex-wrap gap-1.5">
         <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300">
@@ -767,24 +789,6 @@ function CoachAgendaContent() {
           </div>
         )}
       </section>
-
-      <StepGuideCard
-        heading="Agenda en 3 pasos"
-        steps={[
-          {
-            title: "Revisa el calendario",
-            description: "Toca cualquier día para ver citas, cumplimiento y cortes.",
-          },
-          {
-            title: "Agenda con un toque",
-            description: "Usa el botón Agendar cita para elegir alumno, fecha y lugar.",
-          },
-          {
-            title: "Cierra cada sesión",
-            description: "Marca la cita como completada al terminar tu consulta.",
-          },
-        ]}
-      />
 
       {/* Full-Screen Mobile / Modal Form: Nueva Cita */}
       <ResponsiveModal

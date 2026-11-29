@@ -237,6 +237,28 @@ export default function CoachCalendarPage() {
         </div>
       </div>
 
+      <StepGuideCard
+        storageKey="coach_calendar"
+        heading="Tu calendario en 3 pasos"
+        steps={[
+          {
+            title: "Lee las cápsulas",
+            description: "Verde cumplió · Gris programada · Azul cita · Ámbar corte.",
+            icon: <Calendar className="h-4 w-4" />,
+          },
+          {
+            title: "Toca cualquier día",
+            description: "Sincroniza al instante el panel Detalle del Día.",
+            icon: <CheckCircle2 className="h-4 w-4" />,
+          },
+          {
+            title: "Filtra por alumno",
+            description: "Revisa el cumplimiento individual en segundos.",
+            icon: <Dumbbell className="h-4 w-4" />,
+          },
+        ]}
+      />
+
       {/* Legend — Styled Capsules */}
       <div className="flex flex-wrap gap-1.5">
         <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300">
@@ -510,24 +532,6 @@ export default function CoachCalendarPage() {
           </div>
         </aside>
       </div>
-
-      <StepGuideCard
-        heading="Cómo leer tu calendario"
-        steps={[
-          {
-            title: "Identifica las cápsulas",
-            description: "Verde: cumplió, Gris: programada, Rojo: faltó, Azul: cita, Ámbar: corte.",
-          },
-          {
-            title: "Toca cualquier día",
-            description: "El panel Detalle del Día se sincroniza al instante con alumnos y citas.",
-          },
-          {
-            title: "Filtra por alumno",
-            description: "Usa el selector superior para revisar el historial individual.",
-          },
-        ]}
-      />
     </div>
   );
 }

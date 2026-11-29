@@ -417,11 +417,11 @@ export function CoachShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main className="mx-auto w-full min-w-0 max-w-6xl flex-1 px-4 py-4 pb-safe-nav lg:px-8 lg:py-6 lg:pb-12">
-          <FreeTierAdSlot viewerRole="coach" className="mb-4" />
+        <main className="mx-auto w-full min-w-0 max-w-6xl flex-1 px-4 py-6 pb-safe-nav lg:px-8 lg:py-8 lg:pb-12">
           {isDemoView && <DemoModeBanner role="coach" />}
           <SanctionNoticeBanner profile={coachProfile} />
           <CoachVerificationGraceBanner>{children}</CoachVerificationGraceBanner>
+          <FreeTierAdSlot viewerRole="coach" className="mt-8" />
         </main>
 
         {/* Global High-Impact Coach Floating Action Button */}

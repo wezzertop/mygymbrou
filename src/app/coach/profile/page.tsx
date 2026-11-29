@@ -181,6 +181,28 @@ export default function CoachProfilePage() {
         </div>
       )}
 
+      <StepGuideCard
+        storageKey="coach_profile"
+        heading="Destaca en 3 pasos"
+        steps={[
+          {
+            title: "Completa tu perfil",
+            description: "Especialidad, gimnasio y biografía profesional.",
+            icon: <User className="h-4 w-4" />,
+          },
+          {
+            title: "Sube tus diplomas",
+            description: "Certificaciones verificables visibles en directorio.",
+            icon: <Award className="h-4 w-4" />,
+          },
+          {
+            title: "Verifica tu identidad",
+            description: "Obtén la insignia oficial de Coach verificado.",
+            icon: <ShieldCheck className="h-4 w-4" />,
+          },
+        ]}
+      />
+
       {/* Clean Pill Tabs — Progressive Disclosure */}
       <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-1">
         {(
@@ -403,24 +425,6 @@ export default function CoachProfilePage() {
           </div>
         </div>
       )}
-
-      <StepGuideCard
-        heading="Destaca en el directorio en 3 pasos"
-        steps={[
-          {
-            title: "Completa tu perfil público",
-            description: "Agrega tu especialidad, gimnasio y biografía profesional.",
-          },
-          {
-            title: "Sube tus diplomas",
-            description: "Tus certificaciones verificables generan más confianza en nuevos alumnos.",
-          },
-          {
-            title: "Verifica tu identidad",
-            description: "Sube tu ID oficial y selfie para obtener la insignia de Coach verificado.",
-          },
-        ]}
-      />
     </div>
   );
 }
