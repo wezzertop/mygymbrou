@@ -3,8 +3,10 @@ import {
   BodyAssessment,
   CoachStudentRecord,
   CoachStudentRelation,
+  ExerciseLibraryItem,
   NutritionPlan,
   Profile,
+  WorkoutExercise,
   WorkoutPlan,
 } from "@/types/database";
 import { getPlanCapabilities } from "@/lib/saas-plans";
@@ -25,6 +27,7 @@ export interface StudentPdfPayload {
   diet?: NutritionPlan;
   assessments: BodyAssessment[];
   appointments: Appointment[];
+  exerciseLibrary?: ExerciseLibraryItem[];
 }
 
 const WEEKDAY_NAMES: Record<number, string> = {
@@ -59,7 +62,11 @@ function fmtNum(val?: number, suffix = ""): string {
   return `${val}${suffix}`;
 }
 
-function fmtDelta(current?: number | null, initial?: number | null, unit = ""): string {
+function fmtDelta(
+  current?: number | null,
+  initial?: number | null,
+  unit = ""
+): string {
   if (
     current === undefined ||
     current === null ||
@@ -75,7 +82,136 @@ function fmtDelta(current?: number | null, initial?: number | null, unit = ""): 
   return `${diff > 0 ? "+" : ""}${diff}${unit}`;
 }
 
-function renderWorkoutHtml(workout?: WorkoutPlan): string {
+function resolveExerciseVisualMeta(
+  ex: WorkoutExercise,
+  gender: "female" | "male" = "female",
+  library?: ExerciseLibraryItem[]
+): {
+  imageUrls: string[];
+  equipment?: string;
+  instructions?: string;
+} {
+  const libMatch = library?.find(
+    (item) =>
+      (ex.exercise_library_id && item.id === ex.exercise_library_id) ||
+      item.name.toLowerCase() === ex.name.toLowerCase()
+  );
+
+  const urls: string[] = [];
+  const pushUnique = (u?: string | null) => {
+    const trimmed = u?.trim();
+    if (!trimmed) return;
+    if (!urls.includes(trimmed)) urls.push(trimmed);
+  };
+
+  const framesObj = ex.frames || libMatch?.frames;
+  if (framesObj) {
+    const preferred =
+      framesObj[gender]?.length > 0
+        ? framesObj[gender]
+        : gender === "female"
+        ? framesObj.male
+        : framesObj.female;
+    for (const f of (preferred || []).slice(0, 2)) {
+      pushUnique(f.image_url);
+    }
+  }
+
+  if (urls.length === 0) {
+    pushUnique(ex.media_url);
+    pushUnique(ex.demo_url);
+    pushUnique(libMatch?.media_url);
+  }
+
+  return {
+    imageUrls: urls.slice(0, 2),
+    equipment: libMatch?.equipment,
+    instructions: ex.instructions || libMatch?.instructions,
+  };
+}
+
+async function blobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      if (typeof reader.result === "string") resolve(reader.result);
+      else reject(new Error("Invalid data URL"));
+    };
+    reader.onerror = () => reject(new Error("FileReader error"));
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function fetchImageAsDataUrl(url: string): Promise<string> {
+  if (!url || url.startsWith("data:") || url.startsWith("blob:")) {
+    return url;
+  }
+
+  const tryFetch = async (target: string, timeoutMs: number) => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const res = await fetch(target, {
+        mode: "cors",
+        credentials: "omit",
+        signal: controller.signal,
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const blob = await res.blob();
+      if (!blob.type.startsWith("image/") && blob.size === 0) {
+        throw new Error("Empty or non-image blob");
+      }
+      return await blobToDataUrl(blob);
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
+  // 1. Intento directo (rápido para GitHub Raw / CDN con CORS habilitado)
+  try {
+    return await tryFetch(url, 4500);
+  } catch {
+    // 2. Fallback a proxy seguro interno para resolver CORS
+    try {
+      const proxied = `/api/image-proxy?url=${encodeURIComponent(url)}`;
+      return await tryFetch(proxied, 5500);
+    } catch {
+      return url;
+    }
+  }
+}
+
+async function preloadImagesMap(urls: string[]): Promise<Map<string, string>> {
+  const unique = Array.from(
+    new Set(urls.map((u) => u.trim()).filter(Boolean))
+  );
+  const map = new Map<string, string>();
+  if (unique.length === 0) return map;
+
+  // Procesar en lotes de 8 para no saturar conexiones del navegador
+  const batchSize = 8;
+  for (let i = 0; i < unique.length; i += batchSize) {
+    const batch = unique.slice(i, i + batchSize);
+    const resolved = await Promise.all(
+      batch.map(async (u) => {
+        const dataUrl = await fetchImageAsDataUrl(u);
+        return [u, dataUrl] as const;
+      })
+    );
+    for (const [orig, dataUrl] of resolved) {
+      map.set(orig, dataUrl);
+    }
+  }
+
+  return map;
+}
+
+function renderWorkoutHtml(
+  workout: WorkoutPlan | undefined,
+  gender: "female" | "male",
+  library: ExerciseLibraryItem[] | undefined,
+  imgMap: Map<string, string>
+): string {
   if (!workout) {
     return `
       <section class="section">
@@ -94,45 +230,94 @@ function renderWorkoutHtml(workout?: WorkoutPlan): string {
       const rows =
         day.exercises.length > 0
           ? day.exercises
-              .map(
-                (ex, idx) => `
-          <tr>
+              .map((ex, idx) => {
+                const meta = resolveExerciseVisualMeta(ex, gender, library);
+                const resolvedImgs = meta.imageUrls.map(
+                  (u) => imgMap.get(u) || u
+                );
+
+                const thumbsHtml =
+                  resolvedImgs.length > 0
+                    ? `<div class="ex-thumbs">
+                        ${resolvedImgs
+                          .map(
+                            (src, fIdx) =>
+                              `<img src="${esc(src)}" alt="${esc(ex.name)} ${
+                                fIdx + 1
+                              }" crossorigin="anonymous" class="ex-thumb" />`
+                          )
+                          .join("")}
+                      </div>`
+                    : `<div class="ex-thumb-placeholder">Sin foto</div>`;
+
+                return `
+          <tr class="ex-row">
             <td class="num">${idx + 1}</td>
+            <td class="ex-img-cell">${thumbsHtml}</td>
             <td>
               <strong>${esc(ex.name)}</strong>
-              ${ex.coach_notes ? `<div class="note">Nota coach: ${esc(ex.coach_notes)}</div>` : ""}
-              ${ex.instructions ? `<div class="note">${esc(ex.instructions)}</div>` : ""}
+              <div class="ex-badges">
+                <span class="tag">${esc(ex.muscle_group)}</span>
+                ${
+                  meta.equipment
+                    ? `<span class="tag-muted">${esc(meta.equipment)}</span>`
+                    : ""
+                }
+              </div>
+              ${
+                ex.coach_notes
+                  ? `<div class="note-coach"><strong>Nota coach:</strong> ${esc(
+                      ex.coach_notes
+                    )}</div>`
+                  : ""
+              }
+              ${
+                meta.instructions
+                  ? `<div class="note">${esc(meta.instructions)}</div>`
+                  : ""
+              }
             </td>
-            <td><span class="tag">${esc(ex.muscle_group)}</span></td>
-            <td class="mono">${esc(ex.sets)} × ${esc(ex.reps)}</td>
-            <td class="mono">${esc(ex.rest_seconds)}s</td>
-            <td>${esc(ex.target_weight_or_rpe || "—")}</td>
-          </tr>`
-              )
+            <td class="mono" style="white-space:nowrap">
+              <strong>${esc(ex.sets)} × ${esc(ex.reps)}</strong>
+              <div class="note">Desc. ${esc(ex.rest_seconds)}s</div>
+              ${
+                ex.target_weight_or_rpe
+                  ? `<div class="note">${esc(ex.target_weight_or_rpe)}</div>`
+                  : ""
+              }
+            </td>
+          </tr>`;
+              })
               .join("")
-          : `<tr><td colspan="6" class="empty">Sin ejercicios registrados para este día.</td></tr>`;
+          : `<tr><td colspan="4" class="empty">Sin ejercicios registrados para este día.</td></tr>`;
 
       return `
         <div class="subcard">
           <div class="subcard-head">
             <div>
               <strong>Día ${day.day_number}: ${esc(day.title)}</strong>
-              ${day.focus_area ? `<span class="muted"> · ${esc(day.focus_area)}</span>` : ""}
+              ${
+                day.focus_area
+                  ? `<span class="muted"> · ${esc(day.focus_area)}</span>`
+                  : ""
+              }
             </div>
             <div class="meta-pills">
               ${weekdays ? `<span class="pill">${esc(weekdays)}</span>` : ""}
-              ${day.estimated_minutes ? `<span class="pill">${day.estimated_minutes} min</span>` : ""}
+              ${
+                day.estimated_minutes
+                  ? `<span class="pill">${day.estimated_minutes} min</span>`
+                  : ""
+              }
             </div>
           </div>
           <table>
             <thead>
               <tr>
-                <th style="width:28px">#</th>
-                <th>Ejercicio</th>
-                <th style="width:92px">Músculo</th>
-                <th style="width:86px">Series × Reps</th>
-                <th style="width:70px">Descanso</th>
-                <th style="width:90px">Carga / RPE</th>
+                <th style="width:26px">#</th>
+                <th style="width:128px">Guía Visual</th>
+                <th>Ejercicio e Instrucciones</th>
+                <th style="width:104px">Prescripción</th>
               </tr>
             </thead>
             <tbody>${rows}</tbody>
@@ -147,7 +332,11 @@ function renderWorkoutHtml(workout?: WorkoutPlan): string {
         <h2 class="section-title">Plan de Entrenamiento · ${esc(workout.title)}</h2>
         <span class="pill-emerald">${esc(workout.level.toUpperCase())}</span>
       </div>
-      ${workout.description ? `<p class="lead">${esc(workout.description)}</p>` : ""}
+      ${
+        workout.description
+          ? `<p class="lead">${esc(workout.description)}</p>`
+          : ""
+      }
       ${daysHtml}
     </section>`;
 }
@@ -170,7 +359,12 @@ function renderClinicalRecordHtml(
   }
 
   const goalTags = goals
-    .map((g) => `<span class="tag" style="margin-right:4px;margin-bottom:4px">${esc(g)}</span>`)
+    .map(
+      (g) =>
+        `<span class="tag" style="margin-right:4px;margin-bottom:4px">${esc(
+          g
+        )}</span>`
+    )
     .join("");
 
   return `
@@ -236,8 +430,9 @@ function renderClinicalRecordHtml(
 }
 
 function renderDietHtml(
-  diet?: NutritionPlan,
-  record?: CoachStudentRecord
+  diet: NutritionPlan | undefined,
+  record: CoachStudentRecord | undefined,
+  imgMap: Map<string, string>
 ): string {
   const allergyBanner =
     record?.allergies || record?.current_supplements
@@ -274,17 +469,33 @@ function renderDietHtml(
       <tr>
         <td>
           <strong>${esc(m.meal_time)}</strong>
-          ${m.suggested_hour ? `<div class="note">${esc(m.suggested_hour)}</div>` : ""}
+          ${
+            m.suggested_hour
+              ? `<div class="note">${esc(m.suggested_hour)}</div>`
+              : ""
+          }
         </td>
         <td>
           ${esc(m.foods_description)}
-          ${m.exchange_options ? `<div class="note">Equivalencias: ${esc(m.exchange_options)}</div>` : ""}
+          ${
+            m.exchange_options
+              ? `<div class="note">Equivalencias: ${esc(
+                  m.exchange_options
+                )}</div>`
+              : ""
+          }
         </td>
         <td class="mono" style="white-space:nowrap">
-          ${m.calories !== undefined && m.calories !== null ? `${m.calories} kcal` : "—"}
+          ${
+            m.calories !== undefined && m.calories !== null
+              ? `${m.calories} kcal`
+              : "—"
+          }
           ${
             m.protein_g !== undefined && m.protein_g !== null
-              ? `<div class="note">P:${m.protein_g}g · C:${m.carbs_g ?? 0}g · G:${m.fats_g ?? 0}g</div>`
+              ? `<div class="note">P:${m.protein_g}g · C:${
+                  m.carbs_g ?? 0
+                }g · G:${m.fats_g ?? 0}g</div>`
               : ""
           }
         </td>
@@ -292,9 +503,15 @@ function renderDietHtml(
     )
     .join("");
 
-  const imageBlock = diet.image_url
+  const resolvedDietImg = diet.image_url
+    ? imgMap.get(diet.image_url) || diet.image_url
+    : null;
+
+  const imageBlock = resolvedDietImg
     ? `<div class="diet-image-wrap">
-        <img src="${esc(diet.image_url)}" alt="${esc(diet.title)}" />
+        <img src="${esc(resolvedDietImg)}" alt="${esc(
+        diet.title
+      )}" crossorigin="anonymous" />
       </div>`
     : "";
 
@@ -305,11 +522,21 @@ function renderDietHtml(
       ${diet.notes ? `<p class="lead">${esc(diet.notes)}</p>` : ""}
       ${imageBlock}
       <div class="kpi-grid kpi-5">
-        <div class="kpi"><span>Calorías</span><strong>${diet.daily_calories} kcal</strong></div>
-        <div class="kpi"><span>Proteína</span><strong>${diet.protein_g} g</strong></div>
-        <div class="kpi"><span>Carbohidratos</span><strong>${diet.carbs_g} g</strong></div>
-        <div class="kpi"><span>Grasas</span><strong>${diet.fats_g} g</strong></div>
-        <div class="kpi"><span>Hidratación</span><strong>${diet.water_liters} L</strong></div>
+        <div class="kpi"><span>Calorías</span><strong>${
+          diet.daily_calories
+        } kcal</strong></div>
+        <div class="kpi"><span>Proteína</span><strong>${
+          diet.protein_g
+        } g</strong></div>
+        <div class="kpi"><span>Carbohidratos</span><strong>${
+          diet.carbs_g
+        } g</strong></div>
+        <div class="kpi"><span>Grasas</span><strong>${
+          diet.fats_g
+        } g</strong></div>
+        <div class="kpi"><span>Hidratación</span><strong>${
+          diet.water_liters
+        } L</strong></div>
       </div>
       <table>
         <thead>
@@ -324,7 +551,10 @@ function renderDietHtml(
     </section>`;
 }
 
-function renderWeightTrendSvg(chronological: BodyAssessment[]): string {
+function renderWeightTrendSvg(
+  chronological: BodyAssessment[],
+  accentColor: string
+): string {
   if (chronological.length < 2) return "";
   const width = 720;
   const height = 140;
@@ -343,13 +573,25 @@ function renderWeightTrendSvg(chronological: BodyAssessment[]): string {
     return { x, y, weight: a.weight_kg, date: a.assessment_date };
   });
 
-  const polyline = points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+  const polyline = points
+    .map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`)
+    .join(" ");
   const dots = points
     .map(
       (p) => `
-      <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4" fill="#10b981" stroke="#ffffff" stroke-width="1.5" />
-      <text x="${p.x.toFixed(1)}" y="${(p.y - 8).toFixed(1)}" text-anchor="middle" font-size="9" font-weight="700" fill="#0f172a">${p.weight}kg</text>
-      <text x="${p.x.toFixed(1)}" y="${height - 4}" text-anchor="middle" font-size="8.5" fill="#64748b">${esc(p.date.slice(5))}</text>`
+      <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(
+        1
+      )}" r="4" fill="${esc(accentColor)}" stroke="#ffffff" stroke-width="1.5" />
+      <text x="${p.x.toFixed(1)}" y="${(p.y - 8).toFixed(
+        1
+      )}" text-anchor="middle" font-size="9" font-weight="700" fill="#0f172a">${
+        p.weight
+      }kg</text>
+      <text x="${p.x.toFixed(1)}" y="${
+        height - 4
+      }" text-anchor="middle" font-size="8.5" fill="#64748b">${esc(
+        p.date.slice(5)
+      )}</text>`
     )
     .join("");
 
@@ -357,14 +599,21 @@ function renderWeightTrendSvg(chronological: BodyAssessment[]): string {
     <div class="chart-box">
       <div class="chart-title">Evolución visual de peso corporal (kg)</div>
       <svg viewBox="0 0 ${width} ${height}" width="100%" height="140" xmlns="http://www.w3.org/2000/svg">
-        <line x1="${padX}" y1="${height - padY}" x2="${width - padX}" y2="${height - padY}" stroke="#e2e8f0" stroke-width="1" />
-        <polyline fill="none" stroke="#10b981" stroke-width="2.5" points="${polyline}" />
+        <line x1="${padX}" y1="${height - padY}" x2="${width - padX}" y2="${
+    height - padY
+  }" stroke="#e2e8f0" stroke-width="1" />
+        <polyline fill="none" stroke="${esc(
+          accentColor
+        )}" stroke-width="2.5" points="${polyline}" />
         ${dots}
       </svg>
     </div>`;
 }
 
-function renderProgressHtml(assessments: BodyAssessment[]): string {
+function renderProgressHtml(
+  assessments: BodyAssessment[],
+  accentColor: string
+): string {
   if (assessments.length === 0) {
     return `
       <section class="section">
@@ -382,19 +631,41 @@ function renderProgressHtml(assessments: BodyAssessment[]): string {
 
   const latestBmi =
     latest.height_cm && latest.height_cm > 0
-      ? Number((latest.weight_kg / Math.pow(latest.height_cm / 100, 2)).toFixed(1))
+      ? Number(
+          (latest.weight_kg / Math.pow(latest.height_cm / 100, 2)).toFixed(1)
+        )
       : undefined;
 
   const perimeters: Array<{ label: string; init?: number; curr?: number }> = [
     { label: "Pecho / Tórax", init: initial.chest_cm, curr: latest.chest_cm },
-    { label: "Espalda", init: initial.back_width_cm, curr: latest.back_width_cm },
+    {
+      label: "Espalda",
+      init: initial.back_width_cm,
+      curr: latest.back_width_cm,
+    },
     { label: "Cintura", init: initial.waist_cm, curr: latest.waist_cm },
     { label: "Abdomen", init: initial.abdomen_cm, curr: latest.abdomen_cm },
     { label: "Cadera / Glúteo", init: initial.hip_cm, curr: latest.hip_cm },
-    { label: "Brazo Izq.", init: initial.bicep_left_cm, curr: latest.bicep_left_cm },
-    { label: "Brazo Der.", init: initial.bicep_right_cm, curr: latest.bicep_right_cm },
-    { label: "Muslo Izq.", init: initial.thigh_left_cm, curr: latest.thigh_left_cm },
-    { label: "Muslo Der.", init: initial.thigh_right_cm, curr: latest.thigh_right_cm },
+    {
+      label: "Brazo Izq.",
+      init: initial.bicep_left_cm,
+      curr: latest.bicep_left_cm,
+    },
+    {
+      label: "Brazo Der.",
+      init: initial.bicep_right_cm,
+      curr: latest.bicep_right_cm,
+    },
+    {
+      label: "Muslo Izq.",
+      init: initial.thigh_left_cm,
+      curr: latest.thigh_left_cm,
+    },
+    {
+      label: "Muslo Der.",
+      init: initial.thigh_right_cm,
+      curr: latest.thigh_right_cm,
+    },
     { label: "Pantorrilla", init: initial.calf_cm, curr: latest.calf_cm },
   ].filter(
     (p) =>
@@ -425,7 +696,9 @@ function renderProgressHtml(assessments: BodyAssessment[]): string {
                 <td class="mono">${fmtNum(p.init, " cm")}</td>
                 <td class="mono"><strong>${fmtNum(p.curr, " cm")}</strong></td>
                 <td class="mono">${
-                  sorted.length > 1 ? esc(fmtDelta(p.curr, p.init, " cm") || "—") : "Base inicial"
+                  sorted.length > 1
+                    ? esc(fmtDelta(p.curr, p.init, " cm") || "—")
+                    : "Base inicial"
                 }</td>
               </tr>`
               )
@@ -453,35 +726,59 @@ function renderProgressHtml(assessments: BodyAssessment[]): string {
 
   return `
     <section class="section">
-      <h2 class="section-title">Progreso Antropométrico (${sorted.length} evaluación${sorted.length === 1 ? "" : "es"})</h2>
+      <h2 class="section-title">Progreso Antropométrico (${
+        sorted.length
+      } evaluación${sorted.length === 1 ? "" : "es"})</h2>
       <div class="kpi-grid kpi-5">
         <div class="kpi">
           <span>Peso actual</span>
           <strong>${fmtNum(latest.weight_kg, " kg")}</strong>
-          <small>${sorted.length > 1 ? fmtDelta(latest.weight_kg, initial.weight_kg, " kg") : "Base inicial"}</small>
+          <small>${
+            sorted.length > 1
+              ? fmtDelta(latest.weight_kg, initial.weight_kg, " kg")
+              : "Base inicial"
+          }</small>
         </div>
         <div class="kpi">
           <span>IMC</span>
           <strong>${fmtNum(latestBmi)}</strong>
-          <small>${latest.height_cm ? `Est. ${latest.height_cm} cm` : "Sin estatura"}</small>
+          <small>${
+            latest.height_cm ? `Est. ${latest.height_cm} cm` : "Sin estatura"
+          }</small>
         </div>
         <div class="kpi">
           <span>Grasa corporal</span>
           <strong>${fmtNum(latest.body_fat_percentage, "%")}</strong>
-          <small>${sorted.length > 1 ? fmtDelta(latest.body_fat_percentage, initial.body_fat_percentage, "%") : "Base inicial"}</small>
+          <small>${
+            sorted.length > 1
+              ? fmtDelta(
+                  latest.body_fat_percentage,
+                  initial.body_fat_percentage,
+                  "%"
+                )
+              : "Base inicial"
+          }</small>
         </div>
         <div class="kpi">
           <span>Masa muscular</span>
           <strong>${fmtNum(latest.muscle_mass_kg, " kg")}</strong>
-          <small>${sorted.length > 1 ? fmtDelta(latest.muscle_mass_kg, initial.muscle_mass_kg, " kg") : "Base inicial"}</small>
+          <small>${
+            sorted.length > 1
+              ? fmtDelta(latest.muscle_mass_kg, initial.muscle_mass_kg, " kg")
+              : "Base inicial"
+          }</small>
         </div>
         <div class="kpi">
           <span>Cintura</span>
           <strong>${fmtNum(latest.waist_cm, " cm")}</strong>
-          <small>${sorted.length > 1 ? fmtDelta(latest.waist_cm, initial.waist_cm, " cm") : "Base inicial"}</small>
+          <small>${
+            sorted.length > 1
+              ? fmtDelta(latest.waist_cm, initial.waist_cm, " cm")
+              : "Base inicial"
+          }</small>
         </div>
       </div>
-      ${renderWeightTrendSvg(chronological)}
+      ${renderWeightTrendSvg(chronological, accentColor)}
       ${perimeterCompareHtml}
       <div class="sub-heading">Historial de Evaluaciones</div>
       <table>
@@ -529,7 +826,9 @@ function renderAppointmentsHtml(appointments: Appointment[]): string {
       return `
         <tr>
           <td class="mono" style="white-space:nowrap">${esc(dateStr)}</td>
-          <td><strong>${esc(apt.title)}</strong>${apt.notes ? `<div class="note">${esc(apt.notes)}</div>` : ""}</td>
+          <td><strong>${esc(apt.title)}</strong>${
+        apt.notes ? `<div class="note">${esc(apt.notes)}</div>` : ""
+      }</td>
           <td>${esc(apt.location_or_link)}</td>
           <td><span class="tag">${statusLabel}</span></td>
         </tr>`;
@@ -553,7 +852,13 @@ function renderAppointmentsHtml(appointments: Appointment[]): string {
     </section>`;
 }
 
-export function exportStudentPdf(payload: StudentPdfPayload): void {
+/**
+ * Genera e imprime/descarga un reporte PDF profesional con imágenes reales embebidas (Data URLs)
+ * y branding dinámico según el plan del Coach (Free / Coach Pro / Estudio Marca Blanca).
+ */
+export async function exportStudentPdf(
+  payload: StudentPdfPayload
+): Promise<void> {
   if (typeof window === "undefined") return;
 
   const {
@@ -565,7 +870,52 @@ export function exportStudentPdf(payload: StudentPdfPayload): void {
     diet,
     assessments,
     appointments,
+    exerciseLibrary,
   } = payload;
+
+  // Abrir ventana de impresión sincrónicamente dentro del evento click para evitar bloqueos de popup
+  const win = window.open("", "_blank", "width=960,height=820");
+  if (win) {
+    win.document.open();
+    win.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8" /><title>Preparando PDF...</title></head><body style="margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#09090b;color:#f4f4f5;display:flex;align-items:center;justify-content:center;min-height:100vh;"><div style="text-align:center;padding:24px;"><div style="font-size:15px;font-weight:700;margin-bottom:8px;">Preparando reporte PDF con imágenes...</div><div style="font-size:12px;color:#a1a1aa;">Incrustando fotografías de ejercicios y dietas para impresión nítida.</div></div></body></html>`);
+    win.document.close();
+  }
+
+  const caps = getPlanCapabilities(coach.saas_plan_tier);
+  const accentColor =
+    caps.canWhiteLabelStudio && coach.studio_primary_color
+      ? coach.studio_primary_color
+      : "#10b981";
+  const resolvedLogoUrl = caps.canWhiteLabelStudio
+    ? coach.studio_logo_url || coach.avatar_url || ""
+    : caps.canBrandPdfReports
+    ? coach.avatar_url || ""
+    : "";
+
+  const studentGender: "female" | "male" =
+    student.gender === "male" ? "male" : "female";
+
+  // Recolectar todas las URLs de imágenes necesarias antes de renderizar el HTML
+  const urlsToPreload: string[] = [];
+  if (resolvedLogoUrl) urlsToPreload.push(resolvedLogoUrl);
+  if ((section === "full" || section === "diet") && diet?.image_url) {
+    urlsToPreload.push(diet.image_url);
+  }
+  if ((section === "full" || section === "workout") && workout) {
+    for (const day of workout.days) {
+      for (const ex of day.exercises) {
+        const meta = resolveExerciseVisualMeta(
+          ex,
+          studentGender,
+          exerciseLibrary
+        );
+        urlsToPreload.push(...meta.imageUrls);
+      }
+    }
+  }
+
+  const imgMap = await preloadImagesMap(urlsToPreload);
+
   const docTitle = `${SECTION_TITLES[section]} — ${student.invited_name}`;
   const generatedAt = new Date().toLocaleDateString("es-MX", {
     dateStyle: "long",
@@ -577,41 +927,56 @@ export function exportStudentPdf(payload: StudentPdfPayload): void {
     if (clinicalHtml) bodySections.push(clinicalHtml);
   }
   if (section === "full" || section === "progress") {
-    bodySections.push(renderProgressHtml(assessments));
+    bodySections.push(renderProgressHtml(assessments, accentColor));
   }
   if (section === "full" || section === "workout") {
-    bodySections.push(renderWorkoutHtml(workout));
+    bodySections.push(
+      renderWorkoutHtml(workout, studentGender, exerciseLibrary, imgMap)
+    );
   }
   if (section === "full" || section === "diet") {
-    bodySections.push(renderDietHtml(diet, record));
+    bodySections.push(renderDietHtml(diet, record, imgMap));
   }
   if (section === "full" || section === "appointments") {
     bodySections.push(renderAppointmentsHtml(appointments));
   }
 
-  const caps = getPlanCapabilities(coach.saas_plan_tier);
-  const brandTitle = caps.canBrandPdfReports
+  const brandTitle = caps.canWhiteLabelStudio
+    ? coach.studio_name ||
+      coach.brand_name ||
+      coach.full_name ||
+      "Estudio Profesional"
+    : caps.canBrandPdfReports
     ? coach.brand_name || coach.full_name || "Coach Profesional"
     : "MiGymBrou";
+
   const brandEyebrow = caps.canWhiteLabelStudio
-    ? `${brandTitle} · Estudio / Marca Blanca`
+    ? `${brandTitle} · Estudio Oficial`
     : caps.canBrandPdfReports
     ? `${brandTitle} · Coaching Profesional`
     : "MiGymBrou · Reporte Estándar";
+
   const rightBrandLabel = caps.canWhiteLabelStudio
     ? brandTitle
     : caps.canBrandPdfReports
     ? `${brandTitle} · MiGymBrou`
     : "MiGymBrou";
+
   const footerLeft = caps.canWhiteLabelStudio
     ? `${brandTitle} · Documento confidencial para uso exclusivo del alumno.`
     : caps.canBrandPdfReports
     ? `Emitido por ${brandTitle} con MiGymBrou · Documento confidencial para uso exclusivo del alumno.`
     : "Generado con MiGymBrou (Plan Inicio / Free) · Documento confidencial para uso exclusivo del alumno.";
-  const coachLogoHtml =
-    caps.canBrandPdfReports && coach.avatar_url
-      ? `<img src="${esc(coach.avatar_url)}" alt="${esc(brandTitle)}" style="width:44px;height:44px;border-radius:10px;object-fit:cover;border:1px solid #cbd5e1;flex-shrink:0;" />`
-      : "";
+
+  const embeddedLogo = resolvedLogoUrl
+    ? imgMap.get(resolvedLogoUrl) || resolvedLogoUrl
+    : "";
+
+  const coachLogoHtml = embeddedLogo
+    ? `<img src="${esc(embeddedLogo)}" alt="${esc(
+        brandTitle
+      )}" crossorigin="anonymous" style="width:46px;height:46px;border-radius:10px;object-fit:cover;border:1px solid #cbd5e1;flex-shrink:0;" />`
+    : "";
 
   const html = `<!doctype html>
 <html lang="es">
@@ -619,24 +984,24 @@ export function exportStudentPdf(payload: StudentPdfPayload): void {
   <meta charset="utf-8" />
   <title>${esc(docTitle)}</title>
   <style>
-    @page { size: A4; margin: 14mm; }
+    @page { size: A4; margin: 12mm; }
     * { box-sizing: border-box; }
     body {
       margin: 0;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
       color: #0f172a;
       background: #ffffff;
-      font-size: 12px;
+      font-size: 11.5px;
       line-height: 1.45;
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
     }
-    .doc { max-width: 820px; margin: 0 auto; padding: 20px; }
+    .doc { max-width: 840px; margin: 0 auto; padding: 18px; }
     .topbar {
       display: flex;
       justify-content: space-between;
       align-items: flex-start;
-      border-bottom: 2px solid #10b981;
+      border-bottom: 2.5px solid ${esc(accentColor)};
       padding-bottom: 14px;
       margin-bottom: 18px;
       gap: 16px;
@@ -646,7 +1011,7 @@ export function exportStudentPdf(payload: StudentPdfPayload): void {
       font-weight: 700;
       letter-spacing: 0.14em;
       text-transform: uppercase;
-      color: #059669;
+      color: ${esc(accentColor)};
       margin: 0 0 4px;
     }
     .brand-title { font-size: 20px; font-weight: 800; margin: 0; color: #09090b; }
@@ -663,9 +1028,9 @@ export function exportStudentPdf(payload: StudentPdfPayload): void {
       padding: 12px 14px;
       margin-bottom: 20px;
     }
-    .student-card span { display: block; font-size: 10px; color: #64748b; text-transform: uppercase; letter-spacing: 0.06em; }
+    .student-card span { display: block; font-size: 9.5px; color: #64748b; text-transform: uppercase; letter-spacing: 0.06em; }
     .student-card strong { display: block; font-size: 12px; color: #0f172a; margin-top: 2px; }
-    .section { margin-bottom: 22px; page-break-inside: avoid; }
+    .section { margin-bottom: 22px; }
     .section-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .section-title {
       font-size: 14px;
@@ -673,7 +1038,7 @@ export function exportStudentPdf(payload: StudentPdfPayload): void {
       color: #09090b;
       margin: 0 0 10px;
       padding-left: 10px;
-      border-left: 3px solid #10b981;
+      border-left: 3.5px solid ${esc(accentColor)};
     }
     .lead { margin: 0 0 12px; color: #475569; font-size: 11.5px; }
     .empty {
@@ -694,15 +1059,15 @@ export function exportStudentPdf(payload: StudentPdfPayload): void {
     }
     .kpi span { display: block; font-size: 10px; color: #64748b; }
     .kpi strong { display: block; font-size: 15px; color: #09090b; margin-top: 2px; }
-    .kpi small { display: block; font-size: 10px; color: #059669; font-weight: 600; margin-top: 2px; }
+    .kpi small { display: block; font-size: 10px; color: ${esc(accentColor)}; font-weight: 600; margin-top: 2px; }
     .clinical-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 10px; }
     .clinical-box { border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 10px; background: #f8fafc; }
     .clinical-box span { display: block; font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b; }
     .clinical-box strong { display: block; font-size: 11.5px; color: #0f172a; margin-top: 2px; }
     .note-box { background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 8px; padding: 9px 11px; font-size: 11px; color: #065f46; }
     .alert-box { background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px; padding: 9px 11px; font-size: 11px; color: #92400e; margin-bottom: 10px; display: flex; flex-direction: column; gap: 4px; }
-    .diet-image-wrap { margin-bottom: 12px; border-radius: 10px; overflow: hidden; border: 1px solid #e2e8f0; max-height: 200px; }
-    .diet-image-wrap img { width: 100%; height: 200px; object-fit: cover; display: block; }
+    .diet-image-wrap { margin-bottom: 12px; border-radius: 10px; overflow: hidden; border: 1px solid #e2e8f0; max-height: 220px; }
+    .diet-image-wrap img { width: 100%; height: 220px; object-fit: cover; display: block; }
     .chart-box { border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 12px; background: #f8fafc; margin-bottom: 12px; }
     .chart-title { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #475569; margin-bottom: 4px; }
     .sub-heading { font-size: 11px; font-weight: 700; color: #334155; margin: 10px 0 6px; text-transform: uppercase; letter-spacing: 0.04em; }
@@ -710,8 +1075,7 @@ export function exportStudentPdf(payload: StudentPdfPayload): void {
       border: 1px solid #e2e8f0;
       border-radius: 10px;
       overflow: hidden;
-      margin-bottom: 12px;
-      page-break-inside: avoid;
+      margin-bottom: 14px;
     }
     .subcard-head {
       display: flex;
@@ -725,7 +1089,7 @@ export function exportStudentPdf(payload: StudentPdfPayload): void {
     .muted { color: #94a3b8; font-weight: 400; }
     .meta-pills { display: flex; gap: 6px; }
     .pill {
-      background: rgba(255,255,255,0.12);
+      background: rgba(255,255,255,0.14);
       color: #e2e8f0;
       padding: 2px 8px;
       border-radius: 999px;
@@ -746,38 +1110,74 @@ export function exportStudentPdf(payload: StudentPdfPayload): void {
       background: #f1f5f9;
       color: #334155;
       font-weight: 700;
-      padding: 7px 9px;
+      padding: 7px 8px;
       border-bottom: 1px solid #cbd5e1;
-      font-size: 10px;
+      font-size: 9.5px;
       text-transform: uppercase;
       letter-spacing: 0.04em;
     }
     td {
-      padding: 7px 9px;
+      padding: 8px;
       border-bottom: 1px solid #e2e8f0;
       vertical-align: top;
     }
+    tr { page-break-inside: avoid; }
     tr:last-child td { border-bottom: none; }
+    .ex-img-cell { width: 128px; }
+    .ex-thumbs { display: flex; gap: 4px; align-items: center; }
+    .ex-thumb {
+      width: 58px;
+      height: 46px;
+      object-fit: cover;
+      border-radius: 6px;
+      border: 1px solid #cbd5e1;
+      background: #0f172a;
+      display: block;
+    }
+    .ex-thumb-placeholder {
+      width: 116px;
+      height: 46px;
+      border-radius: 6px;
+      border: 1px dashed #cbd5e1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 9px;
+      color: #94a3b8;
+      background: #f8fafc;
+    }
+    .ex-badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
     .num { color: #64748b; font-weight: 700; text-align: center; }
     .mono { font-variant-numeric: tabular-nums; }
-    .note { color: #64748b; font-size: 10px; margin-top: 2px; }
+    .note { color: #64748b; font-size: 9.5px; margin-top: 3px; line-height: 1.35; }
+    .note-coach { color: #065f46; background: #ecfdf5; border-radius: 5px; padding: 3px 6px; font-size: 9.5px; margin-top: 4px; }
     .tag {
       display: inline-block;
       background: #ecfdf5;
       color: #047857;
       border: 1px solid #a7f3d0;
-      padding: 1px 7px;
+      padding: 1px 6px;
       border-radius: 999px;
-      font-size: 10px;
+      font-size: 9.5px;
+      font-weight: 600;
+    }
+    .tag-muted {
+      display: inline-block;
+      background: #f1f5f9;
+      color: #475569;
+      border: 1px solid #cbd5e1;
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-size: 9.5px;
       font-weight: 600;
     }
     .footer {
-      margin-top: 26px;
+      margin-top: 24px;
       padding-top: 10px;
       border-top: 1px solid #e2e8f0;
       display: flex;
       justify-content: space-between;
-      font-size: 10px;
+      font-size: 9.5px;
       color: #64748b;
       gap: 12px;
     }
@@ -788,11 +1188,11 @@ export function exportStudentPdf(payload: StudentPdfPayload): void {
       margin-bottom: 14px;
     }
     .print-btn {
-      background: #10b981;
-      color: #0a0a0a;
+      background: ${esc(accentColor)};
+      color: #ffffff;
       border: none;
       border-radius: 999px;
-      padding: 8px 16px;
+      padding: 8px 18px;
       font-size: 12px;
       font-weight: 700;
       cursor: pointer;
@@ -815,7 +1215,9 @@ export function exportStudentPdf(payload: StudentPdfPayload): void {
         <div>
           <p class="brand-eyebrow">${esc(brandEyebrow)}</p>
           <h1 class="brand-title">${esc(SECTION_TITLES[section])}</h1>
-          <p class="brand-sub">Coach: ${esc(coach.full_name)}${coach.specialty ? ` · ${esc(coach.specialty)}` : ""}</p>
+          <p class="brand-sub">Coach: ${esc(coach.full_name)}${
+            coach.specialty ? ` · ${esc(coach.specialty)}` : ""
+          }</p>
         </div>
       </div>
       <div class="doc-meta">
@@ -826,8 +1228,12 @@ export function exportStudentPdf(payload: StudentPdfPayload): void {
 
     <div class="student-card">
       <div><span>Alumno</span><strong>${esc(student.invited_name)}</strong></div>
-      <div><span>Objetivo</span><strong>${esc(student.fitness_goal || "General")}</strong></div>
-      <div><span>Plan</span><strong>${esc(student.subscription_plan_name)}</strong></div>
+      <div><span>Objetivo</span><strong>${esc(
+        student.fitness_goal || "General"
+      )}</strong></div>
+      <div><span>Plan</span><strong>${esc(
+        student.subscription_plan_name
+      )}</strong></div>
       <div><span>Correo</span><strong>${esc(student.invited_email)}</strong></div>
     </div>
 
@@ -840,35 +1246,36 @@ export function exportStudentPdf(payload: StudentPdfPayload): void {
   </div>
   <script>
     (function() {
-      function triggerPrint() {
+      function waitForAllImages() {
         var imgs = Array.prototype.slice.call(document.images || []);
-        var pending = imgs.filter(function(img) { return !img.complete; });
-        if (pending.length === 0) {
-          setTimeout(function() { window.print(); }, 250);
-          return;
-        }
+        var promises = imgs.map(function(img) {
+          if (img.complete && img.naturalWidth > 0) {
+            return typeof img.decode === 'function' ? img.decode().catch(function() {}) : Promise.resolve();
+          }
+          return new Promise(function(resolve) {
+            img.addEventListener('load', resolve, { once: true });
+            img.addEventListener('error', resolve, { once: true });
+          });
+        });
+        return Promise.all(promises);
+      }
+
+      window.addEventListener('load', function() {
         var done = false;
-        function finish() {
+        function doPrint() {
           if (done) return;
           done = true;
           setTimeout(function() { window.print(); }, 200);
         }
-        var left = pending.length;
-        pending.forEach(function(img) {
-          img.addEventListener('load', function() { if (--left <= 0) finish(); });
-          img.addEventListener('error', function() { if (--left <= 0) finish(); });
-        });
-        setTimeout(finish, 2500);
-      }
-      window.addEventListener('load', triggerPrint);
+        waitForAllImages().then(doPrint);
+        setTimeout(doPrint, 4500);
+      });
     })();
   </script>
 </body>
 </html>`;
 
-  const win = window.open("", "_blank", "width=920,height=780");
   if (!win) {
-    // Fallback con iframe oculto si el navegador bloqueó popups (el script interno dispara print())
     const iframe = document.createElement("iframe");
     iframe.style.position = "fixed";
     iframe.style.right = "0";
@@ -896,8 +1303,13 @@ export function exportStudentPdf(payload: StudentPdfPayload): void {
 
 export function buildFriendlyShareSummary(payload: StudentPdfPayload): string {
   const { coach, student, workout, diet, assessments, appointments } = payload;
+  const caps = getPlanCapabilities(coach.saas_plan_tier);
+  const senderBrand = caps.canWhiteLabelStudio
+    ? coach.studio_name || coach.brand_name || coach.full_name
+    : coach.brand_name || "MiGymBrou";
+
   const lines: string[] = [
-    `Hola ${student.invited_name.split(" ")[0]}, te comparto tu resumen actualizado de ${coach.brand_name || "MiGymBrou"}:`,
+    `Hola ${student.invited_name.split(" ")[0]}, te comparto tu resumen actualizado de ${senderBrand}:`,
     "",
   ];
 
@@ -923,6 +1335,17 @@ export function buildFriendlyShareSummary(payload: StudentPdfPayload): string {
     lines.push(
       `🏋️ Rutina activa: ${workout.title} (${workout.days.length} día(s))`
     );
+    workout.days.slice(0, 4).forEach((d) => {
+      const exList = d.exercises
+        .slice(0, 5)
+        .map((e) => `${e.name} (${e.sets}×${e.reps})`)
+        .join(", ");
+      lines.push(
+        `  • Día ${d.day_number} (${d.title}): ${exList}${
+          d.exercises.length > 5 ? ` +${d.exercises.length - 5} más` : ""
+        }`
+      );
+    });
   }
 
   if (diet) {
@@ -944,6 +1367,28 @@ export function buildFriendlyShareSummary(payload: StudentPdfPayload): string {
     );
   }
 
-  lines.push("", `— ${coach.full_name} · MiGymBrou`);
+  lines.push(
+    "",
+    caps.canWhiteLabelStudio
+      ? `— ${coach.full_name} · ${senderBrand}`
+      : `— ${coach.full_name} · MiGymBrou`
+  );
   return lines.join("\n");
+}
+
+/**
+ * Construye el enlace directo de WhatsApp pre-llenado con el teléfono del destinatario (si existe).
+ */
+export function buildWhatsAppShareUrl(
+  text: string,
+  rawPhone?: string | null
+): string {
+  const digits = (rawPhone || "").replace(/\D/g, "");
+  // Normalizar teléfonos mexicanos de 10 dígitos agregando prefijo 52
+  const normalizedPhone =
+    digits.length === 10 ? `52${digits}` : digits.length >= 11 ? digits : "";
+  const base = normalizedPhone
+    ? `https://wa.me/${normalizedPhone}`
+    : "https://wa.me/";
+  return `${base}?text=${encodeURIComponent(text)}`;
 }

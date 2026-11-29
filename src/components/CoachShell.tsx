@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  Building2,
   CalendarCheck,
   CalendarDays,
   CreditCard,
@@ -168,6 +169,29 @@ export function CoachShell({ children }: { children: React.ReactNode }) {
               <span>Calendario</span>
             </Link>
             <Link
+              href="/coach/studio"
+              aria-current={isActive("/coach/studio") ? "page" : undefined}
+              className={`flex items-center justify-between rounded-xl px-3 py-2.5 text-[13px] font-medium transition ${
+                isActive("/coach/studio")
+                  ? "bg-white/[0.08] text-white"
+                  : "text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100"
+              }`}
+            >
+              <span className="flex items-center gap-3">
+                <Building2
+                  className={`h-[18px] w-[18px] ${
+                    isActive("/coach/studio") ? "text-emerald-400" : "text-zinc-500"
+                  }`}
+                />
+                <span>Estudio / Team</span>
+              </span>
+              {coachProfile.saas_plan_tier === "studio" && (
+                <span className="rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[9px] font-bold uppercase text-emerald-300">
+                  Team
+                </span>
+              )}
+            </Link>
+            <Link
               href="/coach/profile"
               aria-current={isActive("/coach/profile") ? "page" : undefined}
               className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-medium transition ${
@@ -327,6 +351,14 @@ export function CoachShell({ children }: { children: React.ReactNode }) {
                       >
                         <UserCircle2 className="h-4 w-4 text-emerald-400" />
                         Perfil y Diplomas
+                      </Link>
+                      <Link
+                        href="/coach/studio"
+                        onClick={() => setAccountMenuOpen(false)}
+                        className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-xs font-medium text-zinc-200 transition hover:bg-white/[0.06]"
+                      >
+                        <Building2 className="h-4 w-4 text-emerald-400" />
+                        Estudio / Team (Multi-Coach)
                       </Link>
                       <Link
                         href="/coach/calendar"

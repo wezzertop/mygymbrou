@@ -143,12 +143,21 @@ export default function TerminosPage() {
             </div>
             <div className="space-y-2 rounded-xl border border-white/[0.08] bg-[#060607] p-4">
               <p className="font-semibold text-white">
-                Reglas de Cambio de Plan (Upgrades y Downgrades):
+                Suscripción Recurrente vía Stripe, Cambios de Plan y Cancelación:
               </p>
               <ul className="list-disc space-y-1.5 pl-5 text-zinc-400">
                 <li>
                   <strong className="text-zinc-200">
-                    Upgrades (subir de plan con equivalencia de días):
+                    Cobro recurrente seguro con Stripe:
+                  </strong>{" "}
+                  las suscripciones de <em>Coach Pro</em> ($599 MXN/mes) y{" "}
+                  <em>Estudio / Team</em> ($1,199 MXN/mes) se renuevan mensualmente de
+                  forma automática mediante <strong>Stripe</strong>. Todos los precios
+                  publicados incluyen IVA y comisiones de procesamiento.
+                </li>
+                <li>
+                  <strong className="text-zinc-200">
+                    Upgrades (subir de plan con crédito proporcional):
                   </strong>{" "}
                   al migrar a un plan superior antes de concluir tu mes, calculamos el
                   valor diario de tu plan actual (tarifa mensual ÷ 30 días) multiplicado
@@ -164,6 +173,16 @@ export default function TerminosPage() {
                   ni devoluciones de dinero en efectivo. Conservarás los beneficios y
                   límites de tu plan actual hasta la fecha exacta de término de tu corte
                   vigente, momento en el cual se aplicará automáticamente el nuevo plan.
+                </li>
+                <li>
+                  <strong className="text-zinc-200">
+                    Cancelación desde el Portal de Clientes:
+                  </strong>{" "}
+                  puedes cancelar la renovación automática o actualizar tu método de pago
+                  en cualquier momento desde el{" "}
+                  <strong>Portal de Clientes de Stripe</strong> disponible en tu sección
+                  de <em>Planes</em>. Al cancelar, mantendrás el acceso a tus beneficios
+                  hasta el último día del periodo ya pagado, sin cargos posteriores.
                 </li>
               </ul>
             </div>

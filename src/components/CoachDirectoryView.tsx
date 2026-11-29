@@ -66,14 +66,25 @@ export function CoachDirectoryView({
 
   const filteredCoaches = useMemo(() => {
     const q = query.trim().toLowerCase();
+    const nowMs = Date.now();
     return directoryCoaches
       .filter((c) => {
+        // Exigir verificación obligatoria de identidad en 15 días para coaches en plan Free
+        const isFree =
+          !c.saas_plan_tier || c.saas_plan_tier === "free";
+        if (isFree && !c.is_verified_identity && c.verification_deadline_at) {
+          const deadlineMs = new Date(c.verification_deadline_at).getTime();
+          if (!Number.isNaN(deadlineMs) && deadlineMs < nowMs) {
+            return false;
+          }
+        }
         if (onlyVerified && !c.is_verified_identity) return false;
         if (onlyWithDiplomas && c.certifications.length === 0) return false;
         if (!q) return true;
         const inBasic =
           c.full_name.toLowerCase().includes(q) ||
           (c.brand_name || "").toLowerCase().includes(q) ||
+          (c.studio_name || "").toLowerCase().includes(q) ||
           (c.specialty || "").toLowerCase().includes(q) ||
           (c.city || "").toLowerCase().includes(q);
         const inCerts = c.certifications.some(
@@ -84,9 +95,11 @@ export function CoachDirectoryView({
         return inBasic || inCerts;
       })
       .sort((a, b) => {
-        const aFeatured = getPlanCapabilities(a.saas_plan_tier).isFeaturedInDirectory ? 1 : 0;
-        const bFeatured = getPlanCapabilities(b.saas_plan_tier).isFeaturedInDirectory ? 1 : 0;
-        if (bFeatured !== aFeatured) return bFeatured - aFeatured;
+        const aCaps = getPlanCapabilities(a.saas_plan_tier);
+        const bCaps = getPlanCapabilities(b.saas_plan_tier);
+        const aScore = aCaps.canWhiteLabelStudio ? 2 : aCaps.isFeaturedInDirectory ? 1 : 0;
+        const bScore = bCaps.canWhiteLabelStudio ? 2 : bCaps.isFeaturedInDirectory ? 1 : 0;
+        if (bScore !== aScore) return bScore - aScore;
         return (b.is_verified_identity ? 1 : 0) - (a.is_verified_identity ? 1 : 0);
       });
   }, [directoryCoaches, query, onlyVerified, onlyWithDiplomas]);
@@ -227,6 +240,16 @@ export function CoachDirectoryView({
       ) : (
         <div className="grid gap-5">
           {filteredCoaches.map((coach) => {
+            const coachCaps = getPlanCapabilities(coach.saas_plan_tier);
+            const isFeatured = coachCaps.isFeaturedInDirectory;
+            const isStudio = coachCaps.canWhiteLabelStudio;
+            const displayBrand = isStudio
+              ? coach.studio_name || coach.brand_name || "Estudio Oficial"
+              : coach.brand_name || "Coach Independiente";
+            const displayAvatar =
+              (isStudio && coach.studio_logo_url) ||
+              coach.avatar_url ||
+              "https://images.unsplash.com/photo-1567013127542-490d757e51fc?auto=format&fit=crop&w=256&q=80";
             const minPrice =
               coach.plans.length > 0
                 ? Math.min(...coach.plans.map((p) => p.price))
@@ -235,17 +258,18 @@ export function CoachDirectoryView({
             return (
               <article
                 key={coach.id}
-                className="overflow-hidden rounded-xl border border-white/[0.08] bg-[#0e0f12]/75 p-5 transition hover:border-emerald-500/40 sm:p-6"
+                className={`overflow-hidden rounded-xl border bg-[#0e0f12]/75 p-5 transition sm:p-6 ${
+                  isFeatured
+                    ? "border-emerald-500/35 shadow-lg shadow-emerald-500/[0.04] hover:border-emerald-400/60"
+                    : "border-white/[0.08] hover:border-emerald-500/40"
+                }`}
               >
                 <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
                   {/* Coach Identity & Bio */}
                   <div className="flex flex-1 flex-col gap-4 sm:flex-row">
                     <div className="relative shrink-0 self-start">
                       <img
-                        src={
-                          coach.avatar_url ||
-                          "https://images.unsplash.com/photo-1567013127542-490d757e51fc?auto=format&fit=crop&w=256&q=80"
-                        }
+                        src={displayAvatar}
                         alt={coach.full_name}
                         className="h-20 w-20 rounded-xl object-cover ring-2 ring-cyan-500/40"
                       />
@@ -264,6 +288,17 @@ export function CoachDirectoryView({
                         <h2 className="text-lg font-extrabold text-white sm:text-xl">
                           {coach.full_name}
                         </h2>
+                        {isStudio ? (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/40 bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+                            <Building2 className="h-3 w-3" />
+                            Estudio Oficial
+                          </span>
+                        ) : isFeatured ? (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/40 bg-amber-500/15 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                            <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+                            Coach Destacado
+                          </span>
+                        ) : null}
                         <VerifiedPersonBadge
                           verified={coach.is_verified_identity}
                         />
@@ -273,7 +308,7 @@ export function CoachDirectoryView({
                       </div>
 
                       <p className="text-xs font-semibold text-cyan-400">
-                        {coach.brand_name || "Coach Independiente"} ·{" "}
+                        {displayBrand} ·{" "}
                         {coach.specialty || "Entrenamiento Personalizado"}
                       </p>
 

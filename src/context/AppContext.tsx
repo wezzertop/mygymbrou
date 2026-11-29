@@ -32,7 +32,7 @@ import {
   WorkoutPlan,
   WorkoutSessionLog,
 } from "@/types/database";
-import { getSaasPlanById } from "@/lib/saas-plans";
+import { getPlanCapabilities, getSaasPlanById } from "@/lib/saas-plans";
 import {
   DEMO_ACTIVE_STUDENT,
   DEMO_ADS,
@@ -1299,6 +1299,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const addSubscriptionPlan: AppContextValue["addSubscriptionPlan"] = (plan) => {
     const coachId = authUserId || state.coachProfile.id;
+    const caps = getPlanCapabilities(state.coachProfile.saas_plan_tier);
+    const activeCount = state.subscriptionPlans.filter((p) => p.is_active).length;
+    if (
+      caps.maxSubscriptionPackages !== null &&
+      activeCount >= caps.maxSubscriptionPackages
+    ) {
+      return state.subscriptionPlans[0] || {
+        ...plan,
+        coach_id: coachId,
+        id: uid("plan-blocked"),
+        created_at: new Date().toISOString(),
+      };
+    }
     const created: CoachSubscriptionPlan = {
       ...plan,
       coach_id: coachId,
@@ -1576,6 +1589,31 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           activeRelForStudent?.coach_id ||
           state.coachProfile.id
         : authUserId || assessment.coach_id;
+
+    // Defensa en profundidad: máximo 1 evaluación antropométrica al mes por alumno en Plan Free
+    if (authUserRole !== "student") {
+      const caps = getPlanCapabilities(state.coachProfile.saas_plan_tier);
+      if (caps.maxAssessmentsPerStudentPerMonth !== null) {
+        const monthKey = (
+          assessment.assessment_date || new Date().toISOString().slice(0, 10)
+        ).slice(0, 7);
+        const existingThisMonthList = state.assessments.filter(
+          (a) =>
+            a.student_id === assessment.student_id &&
+            (!coachId || a.coach_id === coachId) &&
+            a.assessment_date.slice(0, 7) === monthKey
+        );
+        if (existingThisMonthList.length >= caps.maxAssessmentsPerStudentPerMonth) {
+          return existingThisMonthList[0] || {
+            ...assessment,
+            coach_id: coachId,
+            id: uid("assess-blocked"),
+            created_at: new Date().toISOString(),
+          };
+        }
+      }
+    }
+
     const newAssess: BodyAssessment = {
       ...assessment,
       coach_id: coachId,

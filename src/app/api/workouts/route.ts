@@ -79,7 +79,38 @@ export async function GET() {
       return NextResponse.json({ error: "No autenticado." }, { status: 401 });
     }
 
-    const { data: workoutRows, error: workoutsErr } = await adminClient
+    // Resolver IDs de coaches del mismo Estudio / Team para biblioteca compartida de plantillas
+    const studioCoachIds = new Set<string>();
+    const { data: ownedMembers } = await adminClient
+      .from("studio_members")
+      .select("member_coach_id")
+      .eq("owner_coach_id", user.id)
+      .eq("status", "active");
+    for (const m of ownedMembers || []) {
+      if (m.member_coach_id) studioCoachIds.add(String(m.member_coach_id));
+    }
+    const { data: myMembership } = await adminClient
+      .from("studio_members")
+      .select("owner_coach_id")
+      .eq("member_coach_id", user.id)
+      .eq("status", "active")
+      .limit(1)
+      .maybeSingle();
+    if (myMembership?.owner_coach_id) {
+      const ownerId = String(myMembership.owner_coach_id);
+      studioCoachIds.add(ownerId);
+      const { data: peerMembers } = await adminClient
+        .from("studio_members")
+        .select("member_coach_id")
+        .eq("owner_coach_id", ownerId)
+        .eq("status", "active");
+      for (const m of peerMembers || []) {
+        if (m.member_coach_id) studioCoachIds.add(String(m.member_coach_id));
+      }
+    }
+    studioCoachIds.delete(user.id);
+
+    const { data: ownWorkoutRows, error: workoutsErr } = await adminClient
       .from("workouts")
       .select("*")
       .or(`coach_id.eq.${user.id},student_id.eq.${user.id}`)
@@ -87,6 +118,24 @@ export async function GET() {
 
     if (workoutsErr) {
       return NextResponse.json({ error: workoutsErr.message }, { status: 400 });
+    }
+
+    let workoutRows = ownWorkoutRows || [];
+    if (studioCoachIds.size > 0) {
+      const { data: sharedTemplates } = await adminClient
+        .from("workouts")
+        .select("*")
+        .in("coach_id", Array.from(studioCoachIds))
+        .eq("is_template", true)
+        .order("created_at", { ascending: false });
+      if (sharedTemplates && sharedTemplates.length > 0) {
+        const seen = new Set(workoutRows.map((w) => String(w.id)));
+        for (const tpl of sharedTemplates) {
+          if (!seen.has(String(tpl.id))) {
+            workoutRows = [...workoutRows, tpl];
+          }
+        }
+      }
     }
 
     if (!workoutRows || workoutRows.length === 0) {

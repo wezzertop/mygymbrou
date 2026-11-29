@@ -30,7 +30,38 @@ export async function GET() {
       return NextResponse.json({ error: "No autenticado." }, { status: 401 });
     }
 
-    const { data: planRows, error: plansErr } = await adminClient
+    // Resolver IDs de coaches del mismo Estudio / Team para biblioteca compartida de dietas
+    const studioCoachIds = new Set<string>();
+    const { data: ownedMembers } = await adminClient
+      .from("studio_members")
+      .select("member_coach_id")
+      .eq("owner_coach_id", user.id)
+      .eq("status", "active");
+    for (const m of ownedMembers || []) {
+      if (m.member_coach_id) studioCoachIds.add(String(m.member_coach_id));
+    }
+    const { data: myMembership } = await adminClient
+      .from("studio_members")
+      .select("owner_coach_id")
+      .eq("member_coach_id", user.id)
+      .eq("status", "active")
+      .limit(1)
+      .maybeSingle();
+    if (myMembership?.owner_coach_id) {
+      const ownerId = String(myMembership.owner_coach_id);
+      studioCoachIds.add(ownerId);
+      const { data: peerMembers } = await adminClient
+        .from("studio_members")
+        .select("member_coach_id")
+        .eq("owner_coach_id", ownerId)
+        .eq("status", "active");
+      for (const m of peerMembers || []) {
+        if (m.member_coach_id) studioCoachIds.add(String(m.member_coach_id));
+      }
+    }
+    studioCoachIds.delete(user.id);
+
+    const { data: ownPlanRows, error: plansErr } = await adminClient
       .from("nutrition_plans")
       .select("*")
       .or(`coach_id.eq.${user.id},student_id.eq.${user.id}`)
@@ -38,6 +69,24 @@ export async function GET() {
 
     if (plansErr) {
       return NextResponse.json({ error: plansErr.message }, { status: 400 });
+    }
+
+    let planRows = ownPlanRows || [];
+    if (studioCoachIds.size > 0) {
+      const { data: sharedDietTpls } = await adminClient
+        .from("nutrition_plans")
+        .select("*")
+        .in("coach_id", Array.from(studioCoachIds))
+        .eq("is_template", true)
+        .order("created_at", { ascending: false });
+      if (sharedDietTpls && sharedDietTpls.length > 0) {
+        const seen = new Set(planRows.map((p) => String(p.id)));
+        for (const tpl of sharedDietTpls) {
+          if (!seen.has(String(tpl.id))) {
+            planRows = [...planRows, tpl];
+          }
+        }
+      }
     }
 
     if (!planRows || planRows.length === 0) {

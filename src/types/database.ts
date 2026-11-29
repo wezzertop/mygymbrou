@@ -24,6 +24,9 @@ export interface Profile {
   avatar_url?: string;
   phone?: string;
   brand_name?: string;
+  studio_name?: string;
+  studio_logo_url?: string;
+  studio_primary_color?: string;
   specialty?: string;
   bio?: string;
   city?: string;
@@ -553,4 +556,45 @@ export interface AdPlacement {
   badge_text: string;
   placement_slot: "student_footer" | "post_workout" | "diet_card";
   is_active: boolean;
+}
+
+export type StudioMemberRole = "owner" | "coach" | "assistant";
+export type StudioMemberStatus = "invited" | "active" | "revoked";
+
+export interface StudioMember {
+  id: string;
+  owner_coach_id: string;
+  member_coach_id?: string | null;
+  invited_email: string;
+  invited_name: string;
+  role: StudioMemberRole;
+  status: StudioMemberStatus;
+  assigned_student_ids: string[];
+  avatar_url?: string;
+  specialty?: string;
+  created_at: string;
+}
+
+export interface StudioCoachAnalyticsRow {
+  coach_id: string;
+  coach_name: string;
+  role: StudioMemberRole;
+  active_students: number;
+  total_students: number;
+  scheduled_appointments: number;
+  assessments_count: number;
+  completed_sessions_30d: number;
+}
+
+export interface StudioAnalyticsSummary {
+  total_coaches: number;
+  max_coaches: number;
+  total_students: number;
+  active_students: number;
+  scheduled_appointments: number;
+  total_assessments: number;
+  completed_sessions_30d: number;
+  shared_workout_templates: number;
+  shared_diet_templates: number;
+  coaches_breakdown: StudioCoachAnalyticsRow[];
 }

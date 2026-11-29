@@ -17,6 +17,7 @@ import {
   Eye,
   FileDown,
   FileText,
+  MessageCircle,
   Plus,
   Save,
   Share2,
@@ -37,6 +38,7 @@ import {
 } from "@/components/VerificationBadge";
 import {
   buildFriendlyShareSummary,
+  buildWhatsAppShareUrl,
   exportStudentPdf,
   PdfExportSection,
 } from "@/lib/pdf-export";
@@ -92,6 +94,7 @@ export default function Student360Page() {
     appointments,
     workouts,
     nutritionPlans,
+    exerciseLibrary,
     addAssessment,
     updateStudentRecord,
     assignWorkoutToStudent,
@@ -195,9 +198,11 @@ export default function Student360Page() {
     [appointments, resolvedStudentId, coachProfile.id]
   );
 
-  const handleExportPdf = (section: PdfExportSection) => {
+  const handleExportPdf = async (section: PdfExportSection) => {
     if (!student) return;
-    exportStudentPdf({
+    setExportModalOpen(false);
+    showToast("Preparando reporte PDF con imágenes embebidas...");
+    await exportStudentPdf({
       section,
       coach: coachProfile,
       student,
@@ -206,9 +211,9 @@ export default function Student360Page() {
       diet: activeDiet,
       assessments: studentAssessments,
       appointments: studentAppointments,
+      exerciseLibrary,
     });
-    setExportModalOpen(false);
-    showToast("Reporte PDF generado y listo para imprimir o descargar.");
+    showToast("Reporte PDF con imágenes generado y listo para imprimir o descargar.");
   };
 
   const handleShareFriendly = async (viaWhatsApp = false) => {
@@ -222,10 +227,13 @@ export default function Student360Page() {
       diet: activeDiet,
       assessments: studentAssessments,
       appointments: studentAppointments,
+      exerciseLibrary,
     });
     if (viaWhatsApp) {
+      const targetPhone =
+        student.invited_phone || student.phone || studentRecord?.phone;
       window.open(
-        `https://wa.me/?text=${encodeURIComponent(text)}`,
+        buildWhatsAppShareUrl(text, targetPhone),
         "_blank",
         "noopener,noreferrer"
       );
@@ -1081,7 +1089,7 @@ export default function Student360Page() {
         <div className="space-y-5">
           {activeWorkout ? (
             <div className="space-y-4 rounded-xl border border-white/[0.08] bg-[#0e0f12] p-5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <span className="text-[11px] font-bold uppercase text-emerald-400">
                     Rutina Activa
@@ -1092,6 +1100,24 @@ export default function Student360Page() {
                   <p className="text-xs text-zinc-400">
                     {activeWorkout.description}
                   </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleExportPdf("workout")}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3 py-2 text-xs font-bold text-zinc-950 transition hover:bg-zinc-200"
+                  >
+                    <FileDown className="h-3.5 w-3.5" />
+                    Descargar / Imprimir PDF con Imágenes
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleShareFriendly(true)}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3 py-2 text-xs font-bold text-emerald-300 transition hover:bg-emerald-500/25"
+                  >
+                    <MessageCircle className="h-3.5 w-3.5" />
+                    Enviar Rutina por WhatsApp
+                  </button>
                 </div>
               </div>
 

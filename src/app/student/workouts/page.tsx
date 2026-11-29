@@ -9,32 +9,46 @@ import {
   ChevronDown,
   ChevronUp,
   Clock,
+  Dumbbell,
+  FileDown,
   Lock,
+  MessageCircle,
   Pause,
   Play,
   RotateCcw,
-  Sparkles,
   Timer,
   Trophy,
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
 import { NonIntrusiveAdBanner } from "@/components/NonIntrusiveAdBanner";
 import { ExerciseVisualDemo } from "@/components/ExerciseVisualDemo";
+import {
+  buildFriendlyShareSummary,
+  buildWhatsAppShareUrl,
+  exportStudentPdf,
+} from "@/lib/pdf-export";
 
 function StudentWorkoutsContent() {
   const searchParams = useSearchParams();
   const initialDay = Number(searchParams.get("day") || "0");
 
   const {
+    coachProfile,
     studentProfile,
     students,
     subscriptionPlans,
     workouts,
+    nutritionPlans,
+    assessments,
+    appointments,
+    exerciseLibrary,
     workoutLogs,
     completedExercises,
     toggleExerciseComplete,
     logWorkoutCompleted,
   } = useApp();
+
+  const [exportingPdf, setExportingPdf] = useState(false);
 
   const relation = students.find((s) => s.student_id === studentProfile.id);
   const activePlan = subscriptionPlans.find((p) => p.id === relation?.plan_id);
@@ -158,20 +172,105 @@ function StudentWorkoutsContent() {
     setTimeout(() => setCompletedToast(false), 3500);
   };
 
+  const buildStudentPdfPayload = () => {
+    const fallbackRelation = relation || {
+      id: studentProfile.id,
+      coach_id: coachProfile.id,
+      student_id: studentProfile.id,
+      plan_id: null,
+      gender: studentProfile.gender,
+      invited_name: studentProfile.full_name,
+      invited_email: studentProfile.email,
+      invited_phone: studentProfile.phone,
+      invite_token: "",
+      invite_status: "active" as const,
+      subscription_status: "active" as const,
+      subscription_plan_name: activePlan?.name || "Plan Activo",
+      subscription_price: activePlan?.price || 0,
+      subscription_started_at: new Date().toISOString().slice(0, 10),
+      expires_at: new Date().toISOString().slice(0, 10),
+      next_billing_date: new Date().toISOString().slice(0, 10),
+      fitness_goal: studentProfile.fitness_goal,
+      created_at: studentProfile.created_at,
+    };
+    const activeDiet = nutritionPlans.find(
+      (n) => n.student_id === studentProfile.id && n.is_active
+    );
+    const myAssessments = assessments.filter(
+      (a) => a.student_id === studentProfile.id
+    );
+    const myAppointments = appointments.filter(
+      (a) => a.student_id === studentProfile.id
+    );
+    return {
+      section: "workout" as const,
+      coach: coachProfile,
+      student: fallbackRelation,
+      workout: activeWorkout,
+      diet: activeDiet,
+      assessments: myAssessments,
+      appointments: myAppointments,
+      exerciseLibrary,
+    };
+  };
+
+  const handleDownloadWorkoutPdf = async () => {
+    setExportingPdf(true);
+    try {
+      await exportStudentPdf(buildStudentPdfPayload());
+    } finally {
+      setExportingPdf(false);
+    }
+  };
+
+  const handleShareWorkoutWhatsApp = () => {
+    const payload = buildStudentPdfPayload();
+    const summary = buildFriendlyShareSummary(payload);
+    window.open(
+      buildWhatsAppShareUrl(summary),
+      "_blank",
+      "noopener,noreferrer"
+    );
+  };
+
   return (
     <div className="space-y-5">
-      <div>
-        <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-400">
-          Rutina Guiada con Animación Visual
-        </span>
-        <h1 className="text-2xl font-extrabold text-white">
-          {activeWorkout.title}
-        </h1>
-        {activeWorkout.description && (
-          <p className="mt-1 text-xs text-zinc-400">
-            {activeWorkout.description}
-          </p>
-        )}
+      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+        <div>
+          <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-400">
+            Rutina Guiada con Animación Visual
+          </span>
+          <h1 className="text-2xl font-extrabold text-white">
+            {activeWorkout.title}
+          </h1>
+          {activeWorkout.description && (
+            <p className="mt-1 text-xs text-zinc-400">
+              {activeWorkout.description}
+            </p>
+          )}
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            disabled={exportingPdf}
+            onClick={handleDownloadWorkoutPdf}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-xs font-bold text-zinc-950 transition hover:bg-zinc-200 disabled:opacity-60"
+          >
+            <FileDown className="h-3.5 w-3.5" />
+            {exportingPdf
+              ? "Generando PDF..."
+              : "Descargar / Imprimir PDF con Imágenes"}
+          </button>
+          <button
+            type="button"
+            onClick={handleShareWorkoutWhatsApp}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3.5 py-2 text-xs font-bold text-emerald-300 transition hover:bg-emerald-500/25"
+          >
+            <MessageCircle className="h-3.5 w-3.5" />
+            Enviar Rutina por WhatsApp
+          </button>
+        </div>
       </div>
 
       {/* Day Selector */}
@@ -295,6 +394,28 @@ function StudentWorkoutsContent() {
         {currentDay.exercises.map((ex, index) => {
           const done = Boolean(completedExercises[ex.id]);
           const showInstr = Boolean(openInstructions[ex.id]);
+          const libMatch = exerciseLibrary.find(
+            (item) =>
+              (ex.exercise_library_id && item.id === ex.exercise_library_id) ||
+              item.name.toLowerCase() === ex.name.toLowerCase()
+          );
+          const resolvedFrames = ex.frames || libMatch?.frames;
+          const resolvedMediaUrl = ex.media_url || libMatch?.media_url;
+          const resolvedMediaType =
+            resolvedFrames
+              ? "sequence"
+              : ex.media_type || libMatch?.media_type || "sequence";
+          const resolvedPrimaryMuscles =
+            ex.primary_muscles && ex.primary_muscles.length > 0
+              ? ex.primary_muscles
+              : libMatch?.primary_muscles;
+          const resolvedSecondaryMuscles =
+            ex.secondary_muscles && ex.secondary_muscles.length > 0
+              ? ex.secondary_muscles
+              : libMatch?.secondary_muscles;
+          const resolvedInstructions =
+            ex.instructions || libMatch?.instructions;
+          const resolvedEquipment = libMatch?.equipment;
 
           return (
             <div
@@ -311,13 +432,13 @@ function StudentWorkoutsContent() {
                   <ExerciseVisualDemo
                     name={ex.name}
                     gender={studentProfile.gender || "female"}
-                    frames={ex.frames}
-                    frameIntervalMs={ex.frame_interval_ms}
-                    mediaUrl={ex.media_url}
-                    mediaType={ex.media_type}
-                    primaryMuscles={ex.primary_muscles}
-                    secondaryMuscles={ex.secondary_muscles}
-                    instructions={ex.instructions}
+                    frames={resolvedFrames}
+                    frameIntervalMs={ex.frame_interval_ms || libMatch?.frame_interval_ms}
+                    mediaUrl={resolvedMediaUrl}
+                    mediaType={resolvedMediaType}
+                    primaryMuscles={resolvedPrimaryMuscles}
+                    secondaryMuscles={resolvedSecondaryMuscles}
+                    instructions={resolvedInstructions}
                   />
                 </div>
 
@@ -325,11 +446,19 @@ function StudentWorkoutsContent() {
                 <div className="flex min-w-0 flex-col justify-between space-y-3 sm:col-span-7">
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-400">
-                        Ejercicio {index + 1} · {ex.muscle_group}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="rounded-md bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+                          Ejercicio {index + 1} · {ex.muscle_group}
+                        </span>
+                        {resolvedEquipment && (
+                          <span className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10px] font-semibold text-zinc-300">
+                            <Dumbbell className="h-2.5 w-2.5 text-zinc-400" />
+                            {resolvedEquipment}
+                          </span>
+                        )}
+                      </div>
                       <h3
-                        className={`text-base font-bold ${
+                        className={`mt-1 text-base font-bold ${
                           done ? "text-zinc-400 line-through" : "text-white"
                         }`}
                       >
@@ -381,7 +510,7 @@ function StudentWorkoutsContent() {
                   )}
 
                   {/* Expandable Technical Instructions */}
-                  {ex.instructions && (
+                  {resolvedInstructions && (
                     <div>
                       <button
                         type="button"
@@ -404,7 +533,7 @@ function StudentWorkoutsContent() {
                       </button>
                       {showInstr && (
                         <p className="mt-2 rounded-xl border border-white/[0.08] bg-[#060607] p-3 text-xs leading-relaxed text-zinc-300">
-                          {ex.instructions}
+                          {resolvedInstructions}
                         </p>
                       )}
                     </div>
