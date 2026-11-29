@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  AtSign,
   Award,
   Camera,
   CheckCircle2,
@@ -19,6 +20,7 @@ import {
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
 import { uploadAvatarFile } from "@/lib/avatar-upload";
+import { isValidUsername, normalizeUsername } from "@/lib/username-utils";
 import {
   CertifiedCoachBadge,
   VerifiedPersonBadge,
@@ -59,6 +61,8 @@ export default function CoachProfilePage() {
     }
   }, []);
   const [fullName, setFullName] = useState(coachProfile.full_name || "");
+  const [username, setUsername] = useState(coachProfile.username || "");
+  const [usernameError, setUsernameError] = useState<string | null>(null);
   const [brandName, setBrandName] = useState(coachProfile.brand_name || "");
   const [isCustomGym, setIsCustomGym] = useState(false);
   const [customGymCity, setCustomGymCity] = useState("");
@@ -104,6 +108,7 @@ export default function CoachProfilePage() {
   // Sincronizar formulario al hidratar datos reales desde Supabase (evita campos vacíos tras F5)
   useEffect(() => {
     setFullName(coachProfile.full_name || "");
+    setUsername(coachProfile.username || "");
     setBrandName(coachProfile.brand_name || "");
     setSpecialty(coachProfile.specialty || "");
     setPhone(coachProfile.phone || "");
@@ -119,6 +124,7 @@ export default function CoachProfilePage() {
   }, [
     coachProfile.id,
     coachProfile.full_name,
+    coachProfile.username,
     coachProfile.brand_name,
     coachProfile.specialty,
     coachProfile.phone,
@@ -138,8 +144,37 @@ export default function CoachProfilePage() {
     router.push("/auth");
   };
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    setUsernameError(null);
+
+    const cleanUsername = username.trim() ? normalizeUsername(username) : "";
+    const prevUsername = (coachProfile.username || "").toLowerCase();
+    if (cleanUsername) {
+      if (!isValidUsername(cleanUsername)) {
+        setUsernameError(
+          "El usuario debe tener entre 3 y 24 caracteres (letras, números o guion bajo)."
+        );
+        return;
+      }
+      if (cleanUsername !== prevUsername) {
+        try {
+          const res = await fetch(
+            `/api/students/search?checkUsername=${encodeURIComponent(
+              cleanUsername
+            )}`
+          );
+          const data = await res.json();
+          if (!data.available) {
+            setUsernameError(data.reason || "Este @usuario ya está en uso.");
+            return;
+          }
+        } catch {
+          // continuar si no hay red
+        }
+      }
+    }
+
     if (isCustomGym && brandName.trim()) {
       fetch("/api/gyms", {
         method: "POST",
@@ -154,6 +189,7 @@ export default function CoachProfilePage() {
     }
     updateCoachProfile({
       full_name: fullName,
+      username: cleanUsername || undefined,
       brand_name: brandName,
       specialty,
       phone,
@@ -162,6 +198,7 @@ export default function CoachProfilePage() {
       bio,
       accepting_students: acceptingStudents,
     });
+    setUsername(cleanUsername);
     setEditProfileModalOpen(false);
     setSaved(true);
     setTimeout(() => setSaved(false), 2500);
@@ -211,6 +248,11 @@ export default function CoachProfilePage() {
               <CertifiedCoachBadge diplomaCount={myDiplomasCount} compact />
             </div>
             <p className="truncate text-xs text-zinc-400">
+              {coachProfile.username ? (
+                <span className="mr-2 font-semibold text-emerald-400">
+                  @{coachProfile.username}
+                </span>
+              ) : null}
               {coachProfile.brand_name || coachProfile.email}
             </p>
             <p className="mt-0.5 text-[11px] text-emerald-400">
@@ -326,6 +368,12 @@ export default function CoachProfilePage() {
 
             <div className="grid grid-cols-1 gap-3 rounded-xl border border-white/[0.06] bg-[#060607] p-4 text-xs sm:grid-cols-2">
               <div>
+                <p className="text-zinc-500">Usuario (@username)</p>
+                <p className="mt-0.5 font-semibold text-emerald-400">
+                  {username ? `@${username}` : "Sin definir — toca Editar Perfil"}
+                </p>
+              </div>
+              <div>
                 <p className="text-zinc-500">Marca / Gimnasio</p>
                 <p className="mt-0.5 font-semibold text-white">
                   {brandName || "Sin especificar"}
@@ -418,16 +466,46 @@ export default function CoachProfilePage() {
               onSubmit={handleSave}
               className="space-y-4"
             >
-              <div>
-                <label className="mb-1.5 block text-xs font-medium text-zinc-300">
-                  Nombre completo
-                </label>
-                <input
-                  type="text"
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  className={UI_INPUT.base}
-                />
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+                    Nombre completo
+                  </label>
+                  <input
+                    type="text"
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    className={UI_INPUT.base}
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+                    Usuario único (@username)
+                  </label>
+                  <div className="relative">
+                    <AtSign className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-400" />
+                    <input
+                      type="text"
+                      value={username}
+                      onChange={(e) => {
+                        setUsernameError(null);
+                        setUsername(normalizeUsername(e.target.value));
+                      }}
+                      placeholder="tu_usuario"
+                      maxLength={24}
+                      className={`${UI_INPUT.base} pl-9`}
+                    />
+                  </div>
+                  {usernameError ? (
+                    <p className="mt-1 text-[11px] font-medium text-rose-400">
+                      {usernameError}
+                    </p>
+                  ) : (
+                    <p className="mt-1 text-[11px] text-zinc-500">
+                      Permite que tus alumnos te encuentren rápido por @{username || "usuario"}.
+                    </p>
+                  )}
+                </div>
               </div>
 
               <GymCatalogSelector

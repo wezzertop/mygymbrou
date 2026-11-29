@@ -82,8 +82,10 @@ export function CoachDirectoryView({
         if (onlyVerified && !c.is_verified_identity) return false;
         if (onlyWithDiplomas && c.certifications.length === 0) return false;
         if (!q) return true;
+        const cleanQ = q.replace(/^@/, "");
         const inBasic =
           c.full_name.toLowerCase().includes(q) ||
+          (c.username || "").toLowerCase().includes(cleanQ) ||
           (c.brand_name || "").toLowerCase().includes(q) ||
           (c.studio_name || "").toLowerCase().includes(q) ||
           (c.specialty || "").toLowerCase().includes(q) ||

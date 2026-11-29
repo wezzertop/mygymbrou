@@ -1144,48 +1144,20 @@ export default function CoachWorkoutsPage() {
 
   return (
     <div className="space-y-4 sm:space-y-6">
-      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+      <div className="flex items-center justify-between gap-3">
         <h1 className="text-xl font-bold tracking-tight text-white sm:text-2xl">
           Rutinas
         </h1>
 
-        <div className="flex items-center gap-2">
-          {/* Gender Preview Switcher */}
-          <div className="flex flex-1 rounded-lg border border-white/10 bg-[#060607] p-1 text-xs font-medium sm:flex-none">
-            <button
-              type="button"
-              onClick={() => setPreviewGender("female")}
-              className={`flex-1 whitespace-nowrap rounded-md px-3 py-1.5 transition sm:flex-none ${
-                previewGender === "female"
-                  ? "bg-emerald-500 text-zinc-950 font-semibold"
-                  : "text-zinc-400 hover:text-white"
-              }`}
-            >
-              Mujer
-            </button>
-            <button
-              type="button"
-              onClick={() => setPreviewGender("male")}
-              className={`flex-1 whitespace-nowrap rounded-md px-3 py-1.5 transition sm:flex-none ${
-                previewGender === "male"
-                  ? "bg-emerald-500 text-zinc-950 font-semibold"
-                  : "text-zinc-400 hover:text-white"
-              }`}
-            >
-              Hombre
-            </button>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setCustomModalOpen(true)}
-            className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-white/15 bg-[#0e0f12] px-3.5 text-xs font-medium text-zinc-200 transition hover:border-emerald-500/40 hover:text-white"
-          >
-            <Upload className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
-            <span>Subir</span>
-            <span className="hidden sm:inline">secuencia</span>
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => setCustomModalOpen(true)}
+          className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-white/15 bg-[#0e0f12] px-3 text-xs font-medium text-zinc-200 transition hover:border-emerald-500/40 hover:text-white sm:h-10 sm:px-3.5"
+        >
+          <Upload className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+          <span>Subir</span>
+          <span className="hidden sm:inline">secuencia</span>
+        </button>
       </div>
 
       {toast && (
@@ -1195,13 +1167,13 @@ export default function CoachWorkoutsPage() {
         </div>
       )}
 
-      {/* Clean Top Navigation Tabs + Instant Assign Trigger */}
-      <div className="flex items-center justify-between gap-2">
+      {/* Clean Top Navigation Tabs */}
+      <div className="flex items-center gap-2">
         <div className="flex min-w-0 gap-1.5">
           <button
             type="button"
             onClick={() => setViewTab("catalog")}
-            className={`inline-flex h-9 items-center whitespace-nowrap rounded-lg px-3 text-xs font-medium transition sm:h-10 sm:px-4 ${
+            className={`inline-flex h-9 items-center whitespace-nowrap rounded-xl px-3.5 text-xs font-medium transition sm:h-10 sm:px-4 ${
               viewTab === "catalog"
                 ? "bg-emerald-500 text-zinc-950 font-semibold"
                 : "border border-white/10 bg-[#0e0f12] text-zinc-400 hover:text-white"
@@ -1212,7 +1184,7 @@ export default function CoachWorkoutsPage() {
           <button
             type="button"
             onClick={() => setViewTab("templates")}
-            className={`inline-flex h-9 items-center whitespace-nowrap rounded-lg px-3 text-xs font-medium transition sm:h-10 sm:px-4 ${
+            className={`inline-flex h-9 items-center whitespace-nowrap rounded-xl px-3.5 text-xs font-medium transition sm:h-10 sm:px-4 ${
               viewTab === "templates"
                 ? "bg-emerald-500 text-zinc-950 font-semibold"
                 : "border border-white/10 bg-[#0e0f12] text-zinc-400 hover:text-white"
@@ -1221,20 +1193,6 @@ export default function CoachWorkoutsPage() {
             Rutinas ({workouts.length})
           </button>
         </div>
-
-        <button
-          type="button"
-          onClick={() => setBuilderModalOpen(true)}
-          className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-white px-3.5 text-xs font-semibold text-zinc-950 transition hover:bg-zinc-200 sm:h-10 sm:px-4"
-        >
-          <Send className="h-3.5 w-3.5" />
-          <span>Asignar</span>
-          {totalDraftExercises > 0 && (
-            <span className="flex h-5 min-w-5 items-center justify-center rounded-md bg-emerald-500 px-1.5 text-[10px] font-bold text-zinc-950">
-              {totalDraftExercises}
-            </span>
-          )}
-        </button>
       </div>
 
       {/* TAB: MIS RUTINAS Y PLANTILLAS (Vista Visual, PDF con Imágenes, WhatsApp y Asignación en 1 clic) */}
@@ -1410,26 +1368,20 @@ export default function CoachWorkoutsPage() {
         </div>
       )}
 
-      {/* Floating Sticky Action Bar (Mobile & Desktop) when exercises are selected */}
+      {/* Discreet Floating Assign Pill (Mobile & Tablet; Desktop uses sticky right sidebar) */}
       {viewTab === "catalog" && totalDraftExercises > 0 && !builderModalOpen && (
-        <div className="bottom-above-nav fixed inset-x-4 z-40 mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl border border-emerald-500/40 bg-[#0e0f12]/95 px-3.5 py-2.5 shadow-2xl backdrop-blur-xl lg:bottom-6">
-          <div className="flex min-w-0 items-center gap-2 text-xs font-medium text-white">
-            <span className="flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-emerald-400 px-1.5 text-[11px] font-bold text-zinc-950">
-              {totalDraftExercises}
-            </span>
-            <span className="truncate">
-              ejerc. en {draftDays.length} día(s)
-            </span>
-          </div>
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={() => setBuilderModalOpen(true)}
-          >
-            Asignar ahora
-            <Send className="h-3.5 w-3.5" />
-          </Button>
-        </div>
+        <button
+          type="button"
+          onClick={() => setBuilderModalOpen(true)}
+          aria-label={`Asignar rutina con ${totalDraftExercises} ejercicios`}
+          className="bottom-above-nav fixed right-4 z-40 inline-flex h-10 items-center gap-2 rounded-full border border-emerald-400/50 bg-[#0e0f12]/95 pl-2 pr-3.5 text-xs font-semibold text-white shadow-[0_8px_24px_rgba(0,0,0,0.55)] backdrop-blur-xl transition hover:border-emerald-400 hover:bg-[#14171c] active:scale-95 lg:hidden"
+        >
+          <span className="flex h-6 min-w-6 items-center justify-center rounded-full bg-emerald-500 px-1.5 text-[11px] font-bold text-zinc-950">
+            {totalDraftExercises}
+          </span>
+          <span>Asignar</span>
+          <Send className="h-3.5 w-3.5 text-emerald-400" />
+        </button>
       )}
 
       {/* Quick Routine Builder & Assignment Modal (Full-Screen Mobile Sheet) */}

@@ -441,41 +441,40 @@ export default function Student360Page() {
               </div>
             </div>
 
-            {/* Strategic Unified 3-Button Action Bar — Right Under the Thumb */}
-            <div className="grid grid-cols-3 gap-2 sm:flex sm:shrink-0 sm:items-center">
+            {/* Strategic Unified 3-Button Action Bar — Equal Spacing & Thumb Friendly */}
+            <div className="grid grid-cols-3 gap-2.5 sm:flex sm:shrink-0 sm:items-center sm:gap-2">
               <Button
                 variant="primary"
                 size="sm"
-                className="h-10 px-2.5 sm:px-4"
+                className="h-10 w-full min-w-0 px-2 sm:w-auto sm:px-4"
                 onClick={() => {
                   setActiveTab("assessment");
                   setShowNewForm(true);
                 }}
               >
                 <Plus className="h-3.5 w-3.5 shrink-0" />
-                <span>Medición</span>
+                <span className="truncate">Medición</span>
               </Button>
               <Link
                 href={`/coach/agenda?student=${studentId}`}
                 className={buttonClasses({
                   variant: "secondary",
                   size: "sm",
-                  className: "h-10 px-2.5 sm:px-4",
+                  className: "h-10 w-full min-w-0 px-2 sm:w-auto sm:px-4",
                 })}
               >
                 <Calendar className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
-                <span className="sm:hidden">Cita</span>
+                <span className="truncate sm:hidden">Cita</span>
                 <span className="hidden sm:inline">Agendar Cita</span>
               </Link>
               <Button
                 variant="secondary"
                 size="sm"
-                className="h-10 px-2.5 sm:px-4"
-                tooltip="Compartir expediente o exportar PDF"
+                className="h-10 w-full min-w-0 px-2 sm:w-auto sm:px-4"
                 onClick={() => setExportModalOpen(true)}
               >
                 <Share2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
-                <span>Compartir</span>
+                <span className="truncate">Compartir</span>
               </Button>
             </div>
           </div>
