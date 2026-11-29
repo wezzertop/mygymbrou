@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Activity,
   ArrowUpRight,
@@ -24,6 +25,7 @@ type RosterFilter = "all" | "active" | "expiring" | "expired" | "pending";
 type QuickModal = "workout" | "diet" | "renew" | null;
 
 export default function CoachDashboardPage() {
+  const router = useRouter();
   const {
     coachProfile,
     students,
@@ -339,19 +341,24 @@ export default function CoachDashboardPage() {
               const targetId = st.student_id || st.id;
               const expired = isExpired(st);
               const expiring = isExpiringSoon(st);
+              const rowHref = st.student_id
+                ? `/coach/students/${targetId}`
+                : "/coach/students";
               return (
                 <div
                   key={st.id}
-                  className="flex flex-col justify-between gap-3 py-3.5 sm:flex-row sm:items-center"
-                >
-                  <Link
-                    href={
-                      st.student_id
-                        ? `/coach/students/${targetId}`
-                        : "/coach/students"
+                  role="link"
+                  tabIndex={0}
+                  onClick={() => router.push(rowHref)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      router.push(rowHref);
                     }
-                    className="flex min-w-0 flex-1 items-center gap-3 group"
-                  >
+                  }}
+                  className="group -mx-2 flex cursor-pointer flex-col justify-between gap-3 rounded-xl px-2 py-3.5 transition hover:bg-white/[0.03] active:bg-white/[0.05] sm:flex-row sm:items-center"
+                >
+                  <div className="flex min-w-0 flex-1 items-center gap-3">
                     {st.avatar_url ? (
                       <img
                         src={st.avatar_url}
@@ -372,7 +379,7 @@ export default function CoachDashboardPage() {
                         {st.expires_at || st.next_billing_date}
                       </p>
                     </div>
-                  </Link>
+                  </div>
 
                   <div className="flex items-center justify-between gap-2 sm:justify-end">
                     {st.invite_status === "pending" ? (
@@ -396,8 +403,11 @@ export default function CoachDashboardPage() {
                     {(expired || expiring) && (
                       <button
                         type="button"
-                        onClick={() => openQuickModal("renew", st.id)}
-                        className="h-8 rounded-full bg-white px-3 text-[11px] font-semibold text-zinc-950 transition hover:bg-zinc-200"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openQuickModal("renew", st.id);
+                        }}
+                        className="h-8 rounded-xl bg-white px-3 text-[11px] font-semibold text-zinc-950 transition hover:bg-zinc-200"
                       >
                         Renovar
                       </button>
@@ -442,7 +452,11 @@ export default function CoachDashboardPage() {
 
           <div className="divide-y divide-white/[0.06] border-t border-white/[0.06]">
             {upcomingAppointments.slice(0, 4).map((apt) => (
-              <div key={apt.id} className="space-y-2 py-3.5">
+              <Link
+                key={apt.id}
+                href={`/coach/students/${apt.student_id}`}
+                className="group -mx-2 block space-y-2 rounded-xl px-2 py-3.5 transition hover:bg-white/[0.03] active:bg-white/[0.05]"
+              >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-semibold text-emerald-400">
                     {apt.student_name}
@@ -455,19 +469,18 @@ export default function CoachDashboardPage() {
                     })}
                   </span>
                 </div>
-                <p className="text-sm font-medium text-white">{apt.title}</p>
+                <p className="text-sm font-medium text-white transition group-hover:text-emerald-300">
+                  {apt.title}
+                </p>
                 <div className="flex items-center justify-between gap-2">
                   <p className="truncate text-xs text-zinc-500">
                     {apt.location_or_link}
                   </p>
-                  <Link
-                    href={`/coach/students/${apt.student_id}`}
-                    className="shrink-0 text-xs font-medium text-zinc-300 transition hover:text-white"
-                  >
+                  <span className="shrink-0 text-xs font-medium text-zinc-300 transition group-hover:text-white">
                     Expediente →
-                  </Link>
+                  </span>
                 </div>
-              </div>
+              </Link>
             ))}
             {upcomingAppointments.length === 0 && (
               <div className="py-10 text-center">

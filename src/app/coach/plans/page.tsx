@@ -795,7 +795,16 @@ function CoachPlansContent() {
             {subscriptionPlans.map((plan) => (
               <div
                 key={plan.id}
-                className="flex flex-col justify-between gap-4 rounded-xl border border-white/[0.08] bg-[#0e0f12]/75 p-5 transition hover:border-white/25"
+                role="button"
+                tabIndex={0}
+                onClick={() => openEditPlan(plan)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    openEditPlan(plan);
+                  }
+                }}
+                className="group flex cursor-pointer flex-col justify-between gap-4 rounded-2xl border border-white/[0.08] bg-[#0e0f12] p-5 transition hover:border-emerald-500/35 hover:bg-[#111317] active:scale-[0.99]"
               >
                 <div className="space-y-2.5">
                   <div className="flex items-start justify-between gap-2">
@@ -808,7 +817,10 @@ function CoachPlansContent() {
                       </h3>
                     </div>
                     {confirmDeleteId === plan.id ? (
-                      <div className="flex items-center gap-1">
+                      <div
+                        onClick={(e) => e.stopPropagation()}
+                        className="flex items-center gap-1"
+                      >
                         <button
                           type="button"
                           onClick={() => {
@@ -829,7 +841,10 @@ function CoachPlansContent() {
                         </button>
                       </div>
                     ) : (
-                      <div className="flex items-center gap-1">
+                      <div
+                        onClick={(e) => e.stopPropagation()}
+                        className="flex items-center gap-1"
+                      >
                         <button
                           type="button"
                           onClick={() => openEditPlan(plan)}
@@ -892,7 +907,8 @@ function CoachPlansContent() {
                 <button
                   type="button"
                   disabled={!selectedStudent}
-                  onClick={() => {
+                  onClick={(e) => {
+                    e.stopPropagation();
                     if (!selectedStudent) return;
                     assignSubscriptionPlanToStudent(
                       selectedRelationId,

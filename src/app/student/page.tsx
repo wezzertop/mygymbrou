@@ -314,29 +314,29 @@ export default function StudentDailyHomePage() {
       )}
 
       {/* SECTION 1: MI ENTRENAMIENTO DE HOY */}
-      <section className="space-y-5 rounded-xl border border-white/[0.08] bg-[#0e0f12] p-5 sm:p-6">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-emerald-400">
+      <section className="space-y-5 rounded-2xl border border-white/[0.08] bg-[#0e0f12] p-5 sm:p-6">
+        <Link
+          href="/student/workouts"
+          className="group -m-2 flex items-center justify-between gap-3 rounded-xl p-2 transition hover:bg-white/[0.03] active:bg-white/[0.05]"
+        >
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-emerald-400">
               <Dumbbell className="h-5 w-5" />
             </div>
-            <div>
-              <h2 className="text-base font-semibold tracking-tight text-white">
+            <div className="min-w-0">
+              <h2 className="text-base font-semibold tracking-tight text-white transition group-hover:text-emerald-300">
                 Mi Entrenamiento de Hoy
               </h2>
-              <p className="text-xs text-zinc-400">
+              <p className="truncate text-xs text-zinc-400">
                 {todayDay ? todayDay.title : "Sin rutina asignada"}
               </p>
             </div>
           </div>
-          <Link
-            href="/student/workouts"
-            className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-medium text-zinc-400 transition hover:text-white"
-          >
+          <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs font-medium text-zinc-400 transition group-hover:text-white">
             Ver rutina
             <ArrowUpRight className="h-3.5 w-3.5" />
-          </Link>
-        </div>
+          </span>
+        </Link>
 
         {/* Minimalist Sport Rest Timer */}
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#060607] px-4 py-3">
@@ -496,29 +496,29 @@ export default function StudentDailyHomePage() {
       </section>
 
       {/* SECTION 2: MIS COMIDAS DE HOY */}
-      <section className="space-y-5 rounded-xl border border-white/[0.08] bg-[#0e0f12] p-5 sm:p-6">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-emerald-400">
+      <section className="space-y-5 rounded-2xl border border-white/[0.08] bg-[#0e0f12] p-5 sm:p-6">
+        <Link
+          href="/student/diet"
+          className="group -m-2 flex items-center justify-between gap-3 rounded-xl p-2 transition hover:bg-white/[0.03] active:bg-white/[0.05]"
+        >
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-emerald-400">
               <Utensils className="h-5 w-5" />
             </div>
-            <div>
-              <h2 className="text-base font-semibold tracking-tight text-white">
+            <div className="min-w-0">
+              <h2 className="text-base font-semibold tracking-tight text-white transition group-hover:text-emerald-300">
                 Mis Comidas de Hoy
               </h2>
-              <p className="text-xs text-zinc-400">
+              <p className="truncate text-xs text-zinc-400">
                 {activeDiet ? activeDiet.title : "Sin plan nutricional activo"}
               </p>
             </div>
           </div>
-          <Link
-            href="/student/diet"
-            className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-medium text-zinc-400 transition hover:text-white"
-          >
+          <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs font-medium text-zinc-400 transition group-hover:text-white">
             Ver dieta
             <ArrowUpRight className="h-3.5 w-3.5" />
-          </Link>
-        </div>
+          </span>
+        </Link>
 
         {activeDiet ? (
           <>

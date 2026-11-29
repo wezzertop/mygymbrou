@@ -2,7 +2,7 @@
 
 import React, { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   AlertTriangle,
   CalendarPlus,
@@ -38,6 +38,7 @@ function buildDefaultDateTimeForIso(isoDate: string) {
 }
 
 function CoachAgendaContent() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const preselectedStudent = searchParams.get("student");
   const shouldOpenModal =
@@ -594,7 +595,16 @@ function CoachAgendaContent() {
               {selectedDetails.dayApts.map((apt) => (
                 <div
                   key={apt.id}
-                  className="space-y-2 rounded-xl border border-cyan-500/25 bg-cyan-500/10 p-3 text-xs"
+                  role="link"
+                  tabIndex={0}
+                  onClick={() => router.push(`/coach/students/${apt.student_id}`)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      router.push(`/coach/students/${apt.student_id}`);
+                    }
+                  }}
+                  className="cursor-pointer space-y-2 rounded-xl border border-cyan-500/25 bg-cyan-500/10 p-3 text-xs transition hover:border-cyan-400/50 active:scale-[0.99]"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
@@ -615,7 +625,10 @@ function CoachAgendaContent() {
                     <div className="flex gap-1.5 pt-1">
                       <button
                         type="button"
-                        onClick={() => updateAppointmentStatus(apt.id, "completed")}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          updateAppointmentStatus(apt.id, "completed");
+                        }}
                         className="inline-flex h-8 flex-1 items-center justify-center gap-1 rounded-lg bg-emerald-500/20 px-2.5 text-[11px] font-semibold text-emerald-300 transition hover:bg-emerald-500/30"
                       >
                         <CheckCircle2 className="h-3.5 w-3.5" />
@@ -623,7 +636,10 @@ function CoachAgendaContent() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => updateAppointmentStatus(apt.id, "cancelled")}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          updateAppointmentStatus(apt.id, "cancelled");
+                        }}
                         className="inline-flex h-8 flex-1 items-center justify-center gap-1 rounded-lg bg-rose-500/15 px-2.5 text-[11px] font-semibold text-rose-300 transition hover:bg-rose-500/25"
                       >
                         <XCircle className="h-3.5 w-3.5" />
@@ -719,7 +735,16 @@ function CoachAgendaContent() {
             {sortedAppointments.map((apt) => (
               <div
                 key={apt.id}
-                className="rounded-2xl border border-white/[0.08] bg-[#0e0f12] p-4"
+                role="link"
+                tabIndex={0}
+                onClick={() => router.push(`/coach/students/${apt.student_id}`)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    router.push(`/coach/students/${apt.student_id}`);
+                  }
+                }}
+                className="cursor-pointer rounded-2xl border border-white/[0.08] bg-[#0e0f12] p-4 transition hover:border-emerald-500/35 hover:bg-[#111317] active:scale-[0.99]"
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0 space-y-1">
@@ -767,7 +792,10 @@ function CoachAgendaContent() {
                       <Button
                         variant="secondary"
                         size="sm"
-                        onClick={() => updateAppointmentStatus(apt.id, "completed")}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          updateAppointmentStatus(apt.id, "completed");
+                        }}
                         className="!border-emerald-500/30 !bg-emerald-500/15 !text-emerald-300 hover:!bg-emerald-500/25"
                       >
                         <CheckCircle2 className="h-3.5 w-3.5" />
@@ -776,7 +804,10 @@ function CoachAgendaContent() {
                       <Button
                         variant="danger"
                         size="sm"
-                        onClick={() => updateAppointmentStatus(apt.id, "cancelled")}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          updateAppointmentStatus(apt.id, "cancelled");
+                        }}
                       >
                         <XCircle className="h-3.5 w-3.5" />
                         Cancelar

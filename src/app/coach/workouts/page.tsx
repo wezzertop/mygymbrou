@@ -1252,7 +1252,16 @@ export default function CoachWorkoutsPage() {
             return (
               <div
                 key={w.id}
-                className="flex flex-col justify-between gap-4 rounded-xl border border-white/[0.08] bg-[#0e0f12] p-5"
+                role="button"
+                tabIndex={0}
+                onClick={() => setPreviewWorkout(w)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setPreviewWorkout(w);
+                  }
+                }}
+                className="group flex cursor-pointer flex-col justify-between gap-4 rounded-2xl border border-white/[0.08] bg-[#0e0f12] p-5 transition hover:border-emerald-500/35 hover:bg-[#111317] active:scale-[0.99]"
               >
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
@@ -1296,7 +1305,10 @@ export default function CoachWorkoutsPage() {
                   )}
 
                   {/* Acciones profesionales: Vista previa, PDF con imágenes, Enlace público, WhatsApp */}
-                  <div className="grid grid-cols-2 gap-1.5 pt-1 sm:grid-cols-4">
+                  <div
+                    onClick={(e) => e.stopPropagation()}
+                    className="grid grid-cols-2 gap-1.5 pt-1 sm:grid-cols-4"
+                  >
                     <button
                       type="button"
                       onClick={() => setPreviewWorkout(w)}
@@ -1334,7 +1346,10 @@ export default function CoachWorkoutsPage() {
                 </div>
 
                 {quickAssignTemplateId === w.id ? (
-                  <div className="space-y-2.5 rounded-xl border border-white/10 bg-[#060607] p-3">
+                  <div
+                    onClick={(e) => e.stopPropagation()}
+                    className="space-y-2.5 rounded-xl border border-white/10 bg-[#060607] p-3"
+                  >
                     <select
                       value={quickAssignStudentId}
                       onChange={(e) => setQuickAssignStudentId(e.target.value)}
@@ -1373,11 +1388,12 @@ export default function CoachWorkoutsPage() {
                   <button
                     type="button"
                     disabled={activeStudents.length === 0}
-                    onClick={() => {
+                    onClick={(e) => {
+                      e.stopPropagation();
                       setQuickAssignStudentId(activeStudents[0]?.student_id || "");
                       setQuickAssignTemplateId(w.id);
                     }}
-                    className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-full bg-white text-xs font-semibold text-zinc-950 transition hover:bg-zinc-200 disabled:opacity-40"
+                    className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-white text-xs font-semibold text-zinc-950 transition hover:bg-zinc-200 disabled:opacity-40"
                   >
                     <Send className="h-3.5 w-3.5" />
                     Asignar a un alumno
