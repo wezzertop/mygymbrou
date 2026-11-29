@@ -386,6 +386,40 @@ export default function TerminosPage() {
           </div>
         </section>
 
+        {/* 9. Contenido Generado por Usuarios, Estados Temporales (24h) y Aceptación Trazable */}
+        <section className="space-y-3 rounded-xl border border-white/[0.08] bg-[#0e0f12] p-6 sm:p-8">
+          <div className="flex items-center gap-2.5">
+            <UserCheck className="h-5 w-5 shrink-0 text-emerald-400" />
+            <h2 className="text-lg font-semibold text-white sm:text-xl">
+              9. Contenido Generado por Usuarios, Estados (24h) y Aceptación Electrónica
+            </h2>
+          </div>
+          <div className="space-y-3 text-xs leading-relaxed text-zinc-400 sm:text-sm">
+            <p>
+              Los Coaches y Alumnos pueden compartir{" "}
+              <strong className="text-zinc-200">Estados Temporales de 24 horas</strong>{" "}
+              (texto o fotografía) eligiendo en cada publicación su nivel de privacidad:{" "}
+              <em>Solo vínculos activos</em>, <em>Seguidores</em> o <em>Solo yo (Privado)</em>.
+              El usuario es el único responsable del contenido que publica y se compromete
+              a respetar la dignidad, privacidad y derechos de terceros.
+            </p>
+            <p>
+              MiGymBrou podrá moderar o retirar contenido reportado que infrinja estas
+              normas. Al aceptar estos Términos (versión vigente{" "}
+              <strong className="text-zinc-200">2026-11-v2</strong>), el usuario otorga su
+              consentimiento electrónico trazable con registro de fecha, hora y versión.
+              Para aclaraciones o soporte legal escribe a{" "}
+              <a
+                href="mailto:soporte@migymbrou.com"
+                className="font-semibold text-emerald-400 hover:underline"
+              >
+                soporte@migymbrou.com
+              </a>
+              .
+            </p>
+          </div>
+        </section>
+
         <div className="flex flex-wrap items-center justify-between gap-3 pt-2 text-xs text-zinc-500">
           <Link href="/privacidad" className="text-emerald-400 hover:underline">
             Consultar Aviso de Privacidad (LFPDPPP) →

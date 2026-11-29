@@ -349,6 +349,41 @@ export default function PrivacidadPage() {
           </div>
         </section>
 
+        {/* 7. Estados Temporales (24h), Control de Audiencia y Registro de Consentimiento */}
+        <section className="space-y-3 rounded-xl border border-emerald-500/25 bg-[#0e0f12] p-6 sm:p-8">
+          <div className="flex items-center gap-2.5">
+            <ShieldCheck className="h-5 w-5 shrink-0 text-emerald-400" />
+            <h2 className="text-lg font-semibold text-white sm:text-xl">
+              7. Estados Temporales (24h), Privacidad Social y Evidencia de Consentimiento
+            </h2>
+          </div>
+          <div className="space-y-3 text-xs leading-relaxed text-zinc-400 sm:text-sm">
+            <p>
+              Los <strong className="text-zinc-200">Estados Temporales de 24 horas</strong>{" "}
+              y sus fotografías se resguardan mediante políticas de seguridad a nivel de fila
+              (RLS) y almacenamiento privado con enlaces temporales. La visibilidad se limita
+              estrictamente a la audiencia elegida por el autor (<em>Vínculos activos</em>,{" "}
+              <em>Seguidores</em> o <em>Solo yo</em>), y el autor puede modificar la audiencia
+              o eliminar cualquier estado en cualquier momento.
+            </p>
+            <p>
+              Para acreditar la aceptación electrónica de nuestros Términos y de este Aviso de
+              Privacidad (versión vigente{" "}
+              <strong className="text-zinc-200">2026-11-v2</strong>), conservamos un registro
+              auditable que incluye identificador de usuario, versión aceptada, fecha y hora
+              UTC, así como metadatos técnicos de la solicitud (dirección IP y agente de
+              navegador). Cualquier duda o solicitud ARCO se atiende en{" "}
+              <a
+                href="mailto:soporte@migymbrou.com"
+                className="font-semibold text-emerald-400 hover:underline"
+              >
+                soporte@migymbrou.com
+              </a>
+              .
+            </p>
+          </div>
+        </section>
+
         <div className="flex flex-wrap items-center justify-between gap-3 pt-2 text-xs text-zinc-500">
           <Link href="/terminos" className="text-emerald-400 hover:underline">
             ← Consultar Términos y Condiciones

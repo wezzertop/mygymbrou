@@ -179,7 +179,8 @@ function RegisterStudentContent() {
                 gender,
                 fitness_goal: fitnessGoal,
                 terms_accepted_at: termsTimestamp,
-                terms_version: "2026.2",
+                terms_version: "2026-11-v2",
+                privacy_version: "2026-11-v2",
               },
             },
           });
@@ -202,6 +203,12 @@ function RegisterStudentContent() {
               fitness_goal: fitnessGoal,
             })
             .eq("id", signUpData.user.id);
+
+          await fetch("/api/legal/accept", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ acceptance_context: "register_student" }),
+          }).catch(() => {});
 
           router.push(nextAfterConfirm);
           return;

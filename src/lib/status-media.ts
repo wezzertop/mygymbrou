@@ -82,9 +82,18 @@ export async function uploadStatusImage(
         contentType: "image/jpeg",
       });
     if (!error) {
-      const { data } = supabase.storage.from("status-media").getPublicUrl(path);
-      if (data?.publicUrl) {
-        return data.publicUrl;
+      // Preferir URL firmada de 24h (bucket privado con RLS estricto)
+      const { data: signed } = await supabase.storage
+        .from("status-media")
+        .createSignedUrl(path, 60 * 60 * 24);
+      if (signed?.signedUrl) {
+        return signed.signedUrl;
+      }
+      const { data: pub } = supabase.storage
+        .from("status-media")
+        .getPublicUrl(path);
+      if (pub?.publicUrl) {
+        return pub.publicUrl;
       }
     }
   } catch {

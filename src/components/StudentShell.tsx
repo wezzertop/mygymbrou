@@ -26,6 +26,7 @@ import { FreeTierAdSlot } from "@/components/FreeTierAdSlot";
 import { SmartNotificationsCenter } from "@/components/SmartNotificationsCenter";
 import { PwaInstallButton } from "@/components/PwaInstallPrompt";
 import { DemoModeBanner } from "@/components/DemoModeBanner";
+import { LegalAcceptanceGate } from "@/components/LegalAcceptanceGate";
 
 const STUDENT_NAV = [
   { href: "/student", label: "Inicio", icon: Home, exact: true },
@@ -542,6 +543,7 @@ export function StudentShell({ children }: { children: React.ReactNode }) {
           </div>
         </nav>
       </div>
+      <LegalAcceptanceGate role="student" />
     </div>
   );
 }

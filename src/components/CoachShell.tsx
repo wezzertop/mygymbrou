@@ -26,6 +26,7 @@ import { PwaInstallButton } from "@/components/PwaInstallPrompt";
 import { DemoModeBanner } from "@/components/DemoModeBanner";
 import { CoachQuickActionsFab } from "@/components/CoachQuickActionsFab";
 import { CoachVerificationGraceBanner } from "@/components/CoachVerificationGraceBanner";
+import { LegalAcceptanceGate } from "@/components/LegalAcceptanceGate";
 
 const COACH_NAV = [
   { href: "/coach", label: "Inicio", icon: LayoutDashboard, exact: true },
@@ -472,6 +473,7 @@ export function CoachShell({ children }: { children: React.ReactNode }) {
           </div>
         </nav>
       </div>
+      <LegalAcceptanceGate role="coach" />
     </div>
   );
 }

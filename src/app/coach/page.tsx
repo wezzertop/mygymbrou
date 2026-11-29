@@ -158,7 +158,10 @@ export default function CoachDashboardPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
+      {/* Estados Temporales 24h — Ubicación estratégica superior sin fricción */}
+      <StatusStoriesBar viewerRole="coach" />
+
       {/* Dynamic Cover + Motivational Quote Header */}
       <DynamicBannerHeader
         role="coach"
@@ -187,9 +190,6 @@ export default function CoachDashboardPage() {
           </>
         }
       />
-
-      {/* Estados Temporales 24h (Coach + Alumnos / Seguidos) */}
-      <StatusStoriesBar viewerRole="coach" />
 
       {/* Toast Feedback */}
       {toast && (

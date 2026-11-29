@@ -26,6 +26,7 @@ import {
   SanctionType,
   StatusBgStyle,
   StatusTag,
+  StatusVisibility,
   StudentGoal,
   SubscriptionStatus,
   UserFollow,
@@ -37,6 +38,10 @@ import {
   WorkoutSessionLog,
 } from "@/types/database";
 import { getPlanCapabilities, getSaasPlanById } from "@/lib/saas-plans";
+import {
+  CURRENT_PRIVACY_VERSION,
+  CURRENT_TERMS_VERSION,
+} from "@/lib/legal";
 import {
   DEMO_ACTIVE_STUDENT,
   DEMO_ADS,
@@ -113,6 +118,7 @@ const DEMO_STATUSES: UserStatus[] = [
     caption: "Recuerda hidratarte antes de tu sesión de hoy y registrar tus cargas en tu rutina.",
     tag: "tip",
     bg_style: "emerald",
+    visibility: "followers",
     created_at: new Date(Date.now() - 1000 * 60 * 60 * 2).toISOString(),
     expires_at: new Date(Date.now() + 1000 * 60 * 60 * 22).toISOString(),
     viewer_ids: [],
@@ -127,6 +133,7 @@ const DEMO_STATUSES: UserStatus[] = [
     caption: "Sesión de tren inferior completada al 100%. ¡Vamos por la semana!",
     tag: "entreno",
     bg_style: "obsidian",
+    visibility: "linked_connections",
     created_at: new Date(Date.now() - 1000 * 60 * 45).toISOString(),
     expires_at: new Date(Date.now() + 1000 * 60 * 60 * 23).toISOString(),
     viewer_ids: [],
@@ -414,10 +421,19 @@ interface AppContextValue extends AppState {
     caption?: string;
     tag?: StatusTag;
     bg_style?: StatusBgStyle;
+    visibility?: StatusVisibility;
     role: "coach" | "student";
   }) => UserStatus;
+  updateStatusVisibility: (
+    statusId: string,
+    visibility: StatusVisibility
+  ) => void;
   deleteStatus: (statusId: string) => void;
   markStatusViewed: (statusId: string, viewerId?: string) => void;
+  acceptCurrentLegalTerms: (
+    role: "coach" | "student",
+    context?: string
+  ) => Promise<boolean>;
   resetDemoData: () => void;
   signOut: () => Promise<void>;
 }
@@ -815,6 +831,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           caption?: string | null;
           tag?: StatusTag | null;
           bg_style?: StatusBgStyle | null;
+          visibility?: StatusVisibility | null;
           created_at: string;
           expires_at: string;
         }>)
@@ -845,6 +862,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               caption: s.caption || undefined,
               tag: s.tag || undefined,
               bg_style: s.bg_style || "emerald",
+              visibility: s.visibility || "linked_connections",
               created_at: s.created_at,
               expires_at: s.expires_at,
               viewer_ids: viewsByStatus.get(s.id) || [],
@@ -2987,6 +3005,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const now = new Date();
     const expires = new Date(now.getTime() + 24 * 60 * 60 * 1000);
     const localId = uid("st");
+    const resolvedVisibility: StatusVisibility =
+      input.visibility || "linked_connections";
     const created: UserStatus = {
       id: localId,
       author_id: authorId,
@@ -2999,6 +3019,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       caption: input.caption?.trim() || undefined,
       tag: input.tag,
       bg_style: input.bg_style || "emerald",
+      visibility: resolvedVisibility,
       created_at: now.toISOString(),
       expires_at: expires.toISOString(),
       viewer_ids: [authorId],
@@ -3024,6 +3045,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           caption: input.caption?.trim() || null,
           tag: input.tag || null,
           bg_style: input.bg_style || "emerald",
+          visibility: resolvedVisibility,
           expires_at: expires.toISOString(),
         })
         .select("id")
@@ -3045,6 +3067,29 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
 
     return created;
+  };
+
+  const updateStatusVisibility = (
+    statusId: string,
+    visibility: StatusVisibility
+  ) => {
+    setState((prev) => ({
+      ...prev,
+      statuses: prev.statuses.map((s) =>
+        s.id === statusId ? { ...s, visibility } : s
+      ),
+    }));
+    if (!isDemoMode && authUserId && !statusId.startsWith("st-")) {
+      const supabase = createClient();
+      supabase
+        .from("user_statuses")
+        .update({ visibility })
+        .eq("id", statusId)
+        .eq("author_id", authUserId)
+        .then(({ error }) => {
+          if (error) console.error("[updateStatusVisibility] error:", error.message);
+        });
+    }
   };
 
   const deleteStatus = (statusId: string) => {
@@ -3087,6 +3132,50 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         .then(({ error }) => {
           if (error) console.error("[statusView] error:", error.message);
         });
+    }
+  };
+
+  const acceptCurrentLegalTerms = async (
+    role: "coach" | "student",
+    context = "app_gate"
+  ): Promise<boolean> => {
+    const acceptedAt = new Date().toISOString();
+    const legalPatch = {
+      terms_accepted_at: acceptedAt,
+      terms_version: CURRENT_TERMS_VERSION,
+      privacy_version: CURRENT_PRIVACY_VERSION,
+      privacy_accepted_at: acceptedAt,
+    };
+
+    setState((prev) => ({
+      ...prev,
+      coachProfile:
+        role === "coach"
+          ? { ...prev.coachProfile, ...legalPatch }
+          : prev.coachProfile,
+      studentProfile:
+        role === "student"
+          ? { ...prev.studentProfile, ...legalPatch }
+          : prev.studentProfile,
+    }));
+
+    if (isDemoMode || !authUserId) {
+      return true;
+    }
+
+    try {
+      const res = await fetch("/api/legal/accept", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          terms_version: CURRENT_TERMS_VERSION,
+          privacy_version: CURRENT_PRIVACY_VERSION,
+          acceptance_context: context,
+        }),
+      });
+      return res.ok;
+    } catch {
+      return true;
     }
   };
 
@@ -3148,8 +3237,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         getFollowerCount,
         getFollowingCount,
         createStatus,
+        updateStatusVisibility,
         deleteStatus,
         markStatusViewed,
+        acceptCurrentLegalTerms,
         resetDemoData,
         signOut,
       }}

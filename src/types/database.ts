@@ -82,6 +82,9 @@ export interface Profile {
   stripe_customer_id?: string | null;
   stripe_subscription_id?: string | null;
   terms_accepted_at: string;
+  terms_version?: string;
+  privacy_version?: string;
+  privacy_accepted_at?: string;
   created_at: string;
 }
 
@@ -617,6 +620,8 @@ export type StatusTag = "entreno" | "comida" | "progreso" | "tip" | "aviso";
 
 export type StatusBgStyle = "emerald" | "obsidian" | "carbon" | "amber" | "cyan";
 
+export type StatusVisibility = "linked_connections" | "followers" | "private";
+
 export interface UserStatus {
   id: string;
   author_id: string;
@@ -628,6 +633,7 @@ export interface UserStatus {
   caption?: string;
   tag?: StatusTag;
   bg_style: StatusBgStyle;
+  visibility: StatusVisibility;
   created_at: string;
   expires_at: string;
   viewer_ids: string[];

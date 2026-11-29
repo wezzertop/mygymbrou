@@ -197,6 +197,13 @@ function RegisterCoachContent() {
         }).catch(() => {});
       }
 
+      // Registrar aceptación legal auditable si ya existe sesión activa
+      fetch("/api/legal/accept", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ acceptance_context: "register_coach" }),
+      }).catch(() => {});
+
       if (validatedCode) {
         await fetch("/api/referrals", {
           method: "POST",

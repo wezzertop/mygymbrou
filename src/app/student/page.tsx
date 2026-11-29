@@ -199,8 +199,11 @@ export default function StudentDailyHomePage() {
   const firstName = studentProfile.full_name?.split(" ")[0] || "Atleta";
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PendingCoachInvitesBanner />
+
+      {/* Estados Temporales 24h — Ubicación estratégica superior sin fricción */}
+      <StatusStoriesBar viewerRole="student" />
 
       {/* Dynamic Cover + Motivational Quote Header */}
       <DynamicBannerHeader
@@ -233,9 +236,6 @@ export default function StudentDailyHomePage() {
           </>
         }
       />
-
-      {/* Estados Temporales 24h (Coaches seguidos + Tu estado) */}
-      <StatusStoriesBar viewerRole="student" />
 
       {/* Toast */}
       {toast && (

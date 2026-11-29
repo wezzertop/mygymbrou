@@ -241,6 +241,11 @@ function ActivateAccountContent() {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ token, fullName }),
           });
+          await fetch("/api/legal/accept", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ acceptance_context: "student_activate" }),
+          }).catch(() => {});
           if (!acceptRes.ok) {
             const errBody = await acceptRes.json().catch(() => ({}));
             setError(

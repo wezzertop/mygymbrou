@@ -9,17 +9,26 @@ import {
   Eye,
   ImagePlus,
   Loader2,
+  Lock,
   Pause,
   Play,
   Plus,
   Send,
+  Shield,
+  SlidersHorizontal,
   Sparkles,
   Trash2,
   Type,
+  Users,
   X,
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
-import { StatusBgStyle, StatusTag, UserStatus } from "@/types/database";
+import {
+  StatusBgStyle,
+  StatusTag,
+  StatusVisibility,
+  UserStatus,
+} from "@/types/database";
 import { uploadStatusImage } from "@/lib/status-media";
 import {
   Button,
@@ -34,6 +43,40 @@ const STATUS_TAGS: { value: StatusTag; label: string }[] = [
   { value: "progreso", label: "Progreso" },
   { value: "tip", label: "Tip" },
   { value: "aviso", label: "Aviso" },
+];
+
+const VISIBILITY_OPTIONS: {
+  value: StatusVisibility;
+  shortLabel: string;
+  coachLabel: string;
+  studentLabel: string;
+  descriptionCoach: string;
+  descriptionStudent: string;
+}[] = [
+  {
+    value: "linked_connections",
+    shortLabel: "Vínculos",
+    coachLabel: "Solo mis alumnos activos",
+    studentLabel: "Solo mi coach vinculado",
+    descriptionCoach: "Visible únicamente para alumnos con asesoría activa.",
+    descriptionStudent: "Visible únicamente para tu coach activo vinculado.",
+  },
+  {
+    value: "followers",
+    shortLabel: "Seguidores",
+    coachLabel: "Mis seguidores y alumnos",
+    studentLabel: "Mis seguidores y coach",
+    descriptionCoach: "Visible para quienes siguen tu perfil y tus alumnos activos.",
+    descriptionStudent: "Visible para quienes te siguen y tu coach activo.",
+  },
+  {
+    value: "private",
+    shortLabel: "Solo yo",
+    coachLabel: "Solo yo (Privado)",
+    studentLabel: "Solo yo (Privado)",
+    descriptionCoach: "Borrador o registro personal visible únicamente para ti.",
+    descriptionStudent: "Registro personal visible únicamente para ti.",
+  },
 ];
 
 const BG_PRESETS: {
@@ -85,6 +128,25 @@ function getBgCardClass(style: StatusBgStyle): string {
   );
 }
 
+function VisibilityIcon({
+  visibility,
+  className = "h-3.5 w-3.5",
+}: {
+  visibility: StatusVisibility;
+  className?: string;
+}) {
+  if (visibility === "private") return <Lock className={className} />;
+  if (visibility === "followers") return <Users className={className} />;
+  return <Shield className={className} />;
+}
+
+function getVisibilityShortLabel(visibility?: StatusVisibility): string {
+  return (
+    VISIBILITY_OPTIONS.find((v) => v.value === visibility)?.shortLabel ||
+    "Vínculos"
+  );
+}
+
 function formatRelativeTime(iso: string): string {
   const diffMs = Date.now() - new Date(iso).getTime();
   const mins = Math.max(0, Math.floor(diffMs / 60000));
@@ -124,12 +186,14 @@ export function StatusStoriesBar({
   const {
     coachProfile,
     studentProfile,
+    directoryCoaches,
     students,
     follows,
     statuses,
     authUserId,
     isDemoMode,
     createStatus,
+    updateStatusVisibility,
     deleteStatus,
     markStatusViewed,
   } = useApp();
@@ -142,10 +206,13 @@ export function StatusStoriesBar({
 
   // Composer state
   const [composerOpen, setComposerOpen] = useState(false);
+  const [manageOpen, setManageOpen] = useState(false);
   const [kind, setKind] = useState<"image" | "text">("text");
   const [caption, setCaption] = useState("");
   const [tag, setTag] = useState<StatusTag | undefined>(undefined);
   const [bgStyle, setBgStyle] = useState<StatusBgStyle>("emerald");
+  const [visibility, setVisibility] =
+    useState<StatusVisibility>("linked_connections");
   const [mediaUrl, setMediaUrl] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [composerError, setComposerError] = useState<string | null>(null);
@@ -157,9 +224,21 @@ export function StatusStoriesBar({
   const [paused, setPaused] = useState(false);
   const [progress, setProgress] = useState(0);
 
-  useHideCoachFab(composerOpen || activeAuthorIdx !== null);
+  useHideCoachFab(composerOpen || manageOpen || activeAuthorIdx !== null);
 
-  // Filter active (<24h) statuses relevant to the current viewer (own + followed + active coaching relation)
+  // Resolve viewer display name for own statuses
+  const resolveViewerName = (viewerId: string): string => {
+    if (viewerId === currentUserId) return "Tú";
+    const st = students.find((s) => s.student_id === viewerId);
+    if (st) return st.invited_name;
+    const dc = directoryCoaches.find((c) => c.id === viewerId);
+    if (dc) return dc.full_name;
+    if (coachProfile.id === viewerId) return coachProfile.full_name;
+    if (studentProfile.id === viewerId) return studentProfile.full_name;
+    return "Usuario conectado";
+  };
+
+  // Filter active (<24h) statuses enforcing granular visibility rules matching DB RLS
   const authorGroups = useMemo<AuthorGroup[]>(() => {
     const nowIso = new Date().toISOString();
     const followedIds = new Set(
@@ -184,8 +263,16 @@ export function StatusStoriesBar({
       .filter((s) => {
         if (s.expires_at <= nowIso) return false;
         if (s.author_id === currentUserId) return true;
-        if (followedIds.has(s.author_id)) return true;
-        if (activeCoachingIds.has(s.author_id)) return true;
+        const vis = s.visibility || "linked_connections";
+        if (vis === "private") return false;
+        if (vis === "linked_connections") {
+          return activeCoachingIds.has(s.author_id);
+        }
+        if (vis === "followers") {
+          return (
+            followedIds.has(s.author_id) || activeCoachingIds.has(s.author_id)
+          );
+        }
         return false;
       })
       .sort(
@@ -213,7 +300,6 @@ export function StatusStoriesBar({
     }
 
     const list = Array.from(map.values());
-    // Put own group first (if any), then unseen first, then most recent
     list.sort((a, b) => {
       if (a.author_id === currentUserId) return -1;
       if (b.author_id === currentUserId) return 1;
@@ -228,18 +314,19 @@ export function StatusStoriesBar({
   const ownGroupIdx = authorGroups.findIndex(
     (g) => g.author_id === currentUserId
   );
+  const ownStatuses = ownGroupIdx >= 0 ? authorGroups[ownGroupIdx].items : [];
   const activeGroup =
     activeAuthorIdx !== null ? authorGroups[activeAuthorIdx] || null : null;
-  const activeStatus = activeGroup ? activeGroup.items[activeItemIdx] || null : null;
+  const activeStatus = activeGroup
+    ? activeGroup.items[activeItemIdx] || null
+    : null;
 
-  // Mark viewed when opening a status
   useEffect(() => {
     if (activeStatus && !activeStatus.viewer_ids.includes(currentUserId)) {
       markStatusViewed(activeStatus.id, currentUserId);
     }
   }, [activeStatus, currentUserId, markStatusViewed]);
 
-  // Auto-advance timer (6 seconds per status)
   useEffect(() => {
     if (activeAuthorIdx === null || !activeStatus || paused) return;
     setProgress(0);
@@ -253,7 +340,6 @@ export function StatusStoriesBar({
       setProgress(pct);
       if (elapsed >= durationMs) {
         clearInterval(timer);
-        // Advance to next item or next author
         const currentGrp = authorGroups[activeAuthorIdx];
         if (currentGrp && activeItemIdx < currentGrp.items.length - 1) {
           setActiveItemIdx((i) => i + 1);
@@ -270,7 +356,6 @@ export function StatusStoriesBar({
     return () => clearInterval(timer);
   }, [activeAuthorIdx, activeItemIdx, activeStatus, paused, authorGroups]);
 
-  // Escape key closes viewer
   useEffect(() => {
     if (activeAuthorIdx === null) return;
     const onKey = (e: KeyboardEvent) => {
@@ -343,6 +428,7 @@ export function StatusStoriesBar({
       caption: caption.trim() || undefined,
       tag,
       bg_style: bgStyle,
+      visibility,
       role: viewerRole,
     });
 
@@ -373,7 +459,7 @@ export function StatusStoriesBar({
     <>
       <section
         aria-label="Estados de 24 horas"
-        className="rounded-2xl border border-white/[0.08] bg-[#0e0f12] p-3.5 sm:p-4"
+        className="rounded-2xl border border-white/[0.08] bg-[#0e0f12] px-3.5 py-3 sm:px-4 sm:py-3.5"
       >
         <div className="mb-2.5 flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5">
@@ -382,22 +468,34 @@ export function StatusStoriesBar({
               Estados 24h
             </h2>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              setComposerError(null);
-              setComposerOpen(true);
-            }}
-            className="inline-flex h-8 items-center gap-1 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-2.5 text-[11px] font-semibold text-emerald-300 transition hover:bg-emerald-500/20"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            Publicar
-          </button>
+          <div className="flex items-center gap-1.5">
+            {ownStatuses.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setManageOpen(true)}
+                className="inline-flex h-8 items-center gap-1 rounded-xl border border-white/10 bg-white/[0.04] px-2.5 text-[11px] font-medium text-zinc-200 transition hover:border-white/25 hover:text-white"
+              >
+                <SlidersHorizontal className="h-3 w-3 text-emerald-400" />
+                <span>Privacidad ({ownStatuses.length})</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setComposerError(null);
+                setComposerOpen(true);
+              }}
+              className="inline-flex h-8 items-center gap-1 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-2.5 text-[11px] font-semibold text-emerald-300 transition hover:bg-emerald-500/20"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Publicar
+            </button>
+          </div>
         </div>
 
-        <div className="no-scrollbar flex items-start gap-3 overflow-x-auto pb-1">
+        <div className="no-scrollbar flex items-start gap-3 overflow-x-auto pb-0.5">
           {/* Own Status Ring / Add Button */}
-          <div className="flex w-[68px] shrink-0 flex-col items-center gap-1.5">
+          <div className="flex w-[64px] shrink-0 flex-col items-center gap-1">
             <div className="relative">
               <button
                 type="button"
@@ -411,7 +509,7 @@ export function StatusStoriesBar({
                     setComposerOpen(true);
                   }
                 }}
-                className={`flex h-14 w-14 items-center justify-center rounded-full p-[2.5px] transition active:scale-95 ${
+                className={`flex h-13 w-13 items-center justify-center rounded-full p-[2.5px] transition active:scale-95 ${
                   ownGroup
                     ? "bg-gradient-to-tr from-[#00FF90] via-emerald-400 to-teal-300"
                     : "border border-dashed border-white/25 bg-[#060607] hover:border-emerald-400/60"
@@ -461,10 +559,10 @@ export function StatusStoriesBar({
                   setActiveItemIdx(0);
                   setPaused(false);
                 }}
-                className="flex w-[68px] shrink-0 flex-col items-center gap-1.5 transition active:scale-95"
+                className="flex w-[64px] shrink-0 flex-col items-center gap-1 transition active:scale-95"
               >
                 <span
-                  className={`flex h-14 w-14 items-center justify-center rounded-full p-[2.5px] ${
+                  className={`flex h-13 w-13 items-center justify-center rounded-full p-[2.5px] ${
                     group.hasUnseen
                       ? "bg-gradient-to-tr from-[#00FF90] via-emerald-400 to-cyan-400"
                       : "bg-white/20"
@@ -490,19 +588,19 @@ export function StatusStoriesBar({
           })}
 
           {otherGroups.length === 0 && !ownGroup && (
-            <div className="flex min-h-[56px] flex-1 items-center rounded-xl border border-dashed border-white/[0.08] bg-[#060607]/60 px-3.5 py-2 text-xs text-zinc-400">
-              Comparte un avance, comida o aviso rápido visible por 24 horas.
+            <div className="flex min-h-[52px] flex-1 items-center rounded-xl border border-dashed border-white/[0.08] bg-[#060607]/60 px-3.5 py-2 text-xs text-zinc-400">
+              Comparte un avance, comida o aviso rápido con control de privacidad (24h).
             </div>
           )}
         </div>
       </section>
 
-      {/* COMPOSER MODAL (Full-Screen Mobile / Modal Desktop) */}
+      {/* COMPOSER MODAL */}
       <ResponsiveModal
         open={composerOpen}
         onClose={() => setComposerOpen(false)}
         title="Nuevo Estado (24h)"
-        subtitle="Visible durante 24 horas para tu comunidad conectada"
+        subtitle="Elige quién puede verlo. Expira automáticamente a las 24 horas."
         icon={<Sparkles className="h-5 w-5 text-emerald-400" />}
         maxWidthClass="sm:max-w-lg"
         footer={
@@ -567,16 +665,56 @@ export function StatusStoriesBar({
             </div>
           )}
 
+          {/* Audience / Privacy Selector */}
+          <div className="space-y-2 rounded-xl border border-white/[0.08] bg-[#060607] p-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-zinc-200">
+                ¿Quién puede ver este estado?
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+                <VisibilityIcon visibility={visibility} className="h-3 w-3" />
+                {getVisibilityShortLabel(visibility)}
+              </span>
+            </div>
+            <div className="grid grid-cols-3 gap-1.5">
+              {VISIBILITY_OPTIONS.map((opt) => {
+                const active = visibility === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => setVisibility(opt.value)}
+                    className={`flex h-9 items-center justify-center gap-1.5 rounded-xl border px-2 text-xs font-medium transition ${
+                      active
+                        ? "border-emerald-500/50 bg-emerald-500/15 text-emerald-300 font-semibold"
+                        : "border-white/10 bg-[#0e0f12] text-zinc-400 hover:text-white"
+                    }`}
+                  >
+                    <VisibilityIcon visibility={opt.value} className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">{opt.shortLabel}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <p className="text-[11px] text-zinc-400">
+              {viewerRole === "coach"
+                ? VISIBILITY_OPTIONS.find((v) => v.value === visibility)
+                    ?.descriptionCoach
+                : VISIBILITY_OPTIONS.find((v) => v.value === visibility)
+                    ?.descriptionStudent}
+            </p>
+          </div>
+
           {/* Live Preview */}
           {kind === "text" ? (
             <div className="space-y-3">
               <div
-                className={`flex min-h-[180px] flex-col items-center justify-center rounded-2xl border p-6 text-center ${getBgCardClass(
+                className={`flex min-h-[160px] flex-col items-center justify-center rounded-2xl border p-5 text-center ${getBgCardClass(
                   bgStyle
                 )}`}
               >
                 {tag && (
-                  <span className="mb-3 rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
+                  <span className="mb-2.5 rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
                     {getTagLabel(tag)}
                   </span>
                 )}
@@ -585,7 +723,6 @@ export function StatusStoriesBar({
                 </p>
               </div>
 
-              {/* Background Swatches */}
               <div className="flex items-center gap-2">
                 <span className="text-[11px] font-medium text-zinc-400">
                   Fondo:
@@ -621,7 +758,7 @@ export function StatusStoriesBar({
                   <img
                     src={mediaUrl}
                     alt="Vista previa de estado"
-                    className="max-h-72 w-full object-contain"
+                    className="max-h-64 w-full object-contain"
                   />
                   <button
                     type="button"
@@ -637,7 +774,7 @@ export function StatusStoriesBar({
                   type="button"
                   disabled={uploading}
                   onClick={() => fileInputRef.current?.click()}
-                  className="flex min-h-[170px] w-full flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-white/15 bg-[#060607] p-6 text-center transition hover:border-emerald-500/50"
+                  className="flex min-h-[160px] w-full flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-white/15 bg-[#060607] p-6 text-center transition hover:border-emerald-500/50"
                 >
                   {uploading ? (
                     <Loader2 className="h-6 w-6 animate-spin text-emerald-400" />
@@ -650,7 +787,7 @@ export function StatusStoriesBar({
                       : "Toca para subir una foto (JPG, PNG, WEBP)"}
                   </p>
                   <p className="text-[11px] text-zinc-500">
-                    Máximo 8 MB · Se elimina automáticamente a las 24 horas
+                    Máximo 8 MB · Archivo privado con vigencia de 24h
                   </p>
                 </button>
               )}
@@ -705,6 +842,142 @@ export function StatusStoriesBar({
             </div>
           </div>
         </form>
+      </ResponsiveModal>
+
+      {/* MANAGE MY STATUSES & PRIVACY MODAL */}
+      <ResponsiveModal
+        open={manageOpen}
+        onClose={() => setManageOpen(false)}
+        title="Control y Privacidad de Mis Estados"
+        subtitle="Cambia quién puede ver cada estado activo, revisa vistas o elimínalo."
+        icon={<Shield className="h-5 w-5 text-emerald-400" />}
+        maxWidthClass="sm:max-w-lg"
+        footer={
+          <div className="flex w-full items-center justify-between gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              size="md"
+              onClick={() => setManageOpen(false)}
+            >
+              Cerrar
+            </Button>
+            <Button
+              type="button"
+              variant="emerald"
+              size="md"
+              onClick={() => {
+                setManageOpen(false);
+                setComposerError(null);
+                setComposerOpen(true);
+              }}
+            >
+              <Plus className="h-4 w-4" />
+              Nuevo estado
+            </Button>
+          </div>
+        }
+      >
+        <div className="space-y-3">
+          {ownStatuses.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-white/10 bg-[#060607] p-6 text-center text-xs text-zinc-400">
+              No tienes estados activos en las últimas 24 horas.
+            </div>
+          ) : (
+            ownStatuses.map((st) => {
+              const otherViewers = st.viewer_ids.filter(
+                (vid) => vid !== currentUserId
+              );
+              return (
+                <div
+                  key={st.id}
+                  className="space-y-3 rounded-2xl border border-white/[0.08] bg-[#060607] p-3.5"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex min-w-0 items-start gap-2.5">
+                      {st.kind === "image" && st.media_url ? (
+                        <img
+                          src={st.media_url}
+                          alt="Estado"
+                          className="h-12 w-12 shrink-0 rounded-xl border border-white/10 object-cover"
+                        />
+                      ) : (
+                        <div
+                          className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border text-[10px] font-bold text-white ${getBgCardClass(
+                            st.bg_style
+                          )}`}
+                        >
+                          TXT
+                        </div>
+                      )}
+                      <div className="min-w-0">
+                        <p className="line-clamp-2 text-xs font-medium text-white">
+                          {st.caption || "Estado con imagen"}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-zinc-400">
+                          {formatRelativeTime(st.created_at)} ·{" "}
+                          {formatTimeRemaining(st.expires_at)}
+                        </p>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      aria-label="Eliminar estado"
+                      onClick={() => deleteStatus(st.id)}
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-rose-500/25 bg-rose-500/10 text-rose-300 transition hover:bg-rose-500/25"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+
+                  {/* 1-tap visibility switcher */}
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {VISIBILITY_OPTIONS.map((opt) => {
+                      const active =
+                        (st.visibility || "linked_connections") === opt.value;
+                      return (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          onClick={() => updateStatusVisibility(st.id, opt.value)}
+                          className={`flex h-8 items-center justify-center gap-1 rounded-xl border px-2 text-[11px] font-medium transition ${
+                            active
+                              ? "border-emerald-500/50 bg-emerald-500/15 text-emerald-300 font-semibold"
+                              : "border-white/10 bg-[#0e0f12] text-zinc-400 hover:text-white"
+                          }`}
+                        >
+                          <VisibilityIcon
+                            visibility={opt.value}
+                            className="h-3 w-3 shrink-0"
+                          />
+                          <span className="truncate">{opt.shortLabel}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Viewers list */}
+                  <div className="flex flex-wrap items-center gap-1.5 border-t border-white/[0.06] pt-2 text-[11px] text-zinc-400">
+                    <Eye className="h-3.5 w-3.5 text-emerald-400" />
+                    <span>
+                      {otherViewers.length}{" "}
+                      {otherViewers.length === 1 ? "persona vio" : "personas vieron"} esto
+                    </span>
+                    {otherViewers.length > 0 && (
+                      <span className="text-zinc-300">
+                        · {otherViewers.slice(0, 4).map(resolveViewerName).join(", ")}
+                        {otherViewers.length > 4
+                          ? ` +${otherViewers.length - 4}`
+                          : ""}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
       </ResponsiveModal>
 
       {/* FULLSCREEN STATUS VIEWER MODAL */}
@@ -806,7 +1079,6 @@ export function StatusStoriesBar({
 
             {/* Main Content Body with Left/Right Tap Navigation */}
             <div className="relative flex flex-1 items-center justify-center overflow-hidden px-4 pb-6">
-              {/* Tap zones */}
               <button
                 type="button"
                 aria-label="Estado anterior"
@@ -859,7 +1131,6 @@ export function StatusStoriesBar({
                 </div>
               )}
 
-              {/* Desktop prev/next arrows */}
               <button
                 type="button"
                 onClick={goPrev}
@@ -878,28 +1149,38 @@ export function StatusStoriesBar({
               </button>
             </div>
 
-            {/* Footer: View Counter for Author */}
-            <div className="z-20 flex items-center justify-between border-t border-white/[0.08] bg-black/50 px-4 py-3 text-xs text-zinc-400">
-              <span className="inline-flex items-center gap-1.5">
-                <Eye className="h-3.5 w-3.5 text-emerald-400" />
-                {activeStatus.viewer_ids.length}{" "}
-                {activeStatus.viewer_ids.length === 1 ? "vista" : "vistas"}
-              </span>
+            {/* Footer: View Counter + Quick Privacy Management for Author */}
+            <div className="z-20 flex items-center justify-between gap-2 border-t border-white/[0.08] bg-black/50 px-4 py-3 text-xs text-zinc-400">
+              <div className="flex items-center gap-3">
+                <span className="inline-flex items-center gap-1.5">
+                  <Eye className="h-3.5 w-3.5 text-emerald-400" />
+                  {activeStatus.viewer_ids.length}{" "}
+                  {activeStatus.viewer_ids.length === 1 ? "vista" : "vistas"}
+                </span>
+                <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.05] px-2 py-0.5 text-[10px] font-medium text-zinc-200">
+                  <VisibilityIcon
+                    visibility={activeStatus.visibility || "linked_connections"}
+                    className="h-3 w-3 text-emerald-400"
+                  />
+                  {getVisibilityShortLabel(activeStatus.visibility)}
+                </span>
+              </div>
+
               {activeStatus.author_id === currentUserId ? (
                 <button
                   type="button"
                   onClick={() => {
                     setActiveAuthorIdx(null);
-                    setComposerOpen(true);
+                    setManageOpen(true);
                   }}
                   className="inline-flex items-center gap-1 font-semibold text-emerald-400 hover:underline"
                 >
-                  <Plus className="h-3.5 w-3.5" />
-                  Nuevo estado
+                  <SlidersHorizontal className="h-3.5 w-3.5" />
+                  Privacidad
                 </button>
               ) : (
                 <span className="text-[11px] text-zinc-500">
-                  MiGymBrou · Estado 24h
+                  MiGymBrou · 24h
                 </span>
               )}
             </div>
