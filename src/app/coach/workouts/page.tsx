@@ -9,6 +9,7 @@ import {
   ChevronUp,
   Eye,
   FileDown,
+  Link2,
   Loader2,
   Lock,
   MessageCircle,
@@ -28,6 +29,7 @@ import {
 } from "@/lib/live-exercise-catalog";
 import {
   buildFriendlyShareSummary,
+  buildPublicRoutineUrl,
   buildWhatsAppShareUrl,
   exportStudentPdf,
 } from "@/lib/pdf-export";
@@ -423,6 +425,13 @@ export default function CoachWorkoutsPage() {
       "_blank",
       "noopener,noreferrer"
     );
+  };
+
+  const handleCopyPublicRoutineLink = (w: WorkoutPlan) => {
+    const url = buildPublicRoutineUrl(w.id);
+    navigator.clipboard?.writeText(url);
+    setToast(`Enlace público copiado (abre sin registro): ${url}`);
+    setTimeout(() => setToast(null), 3600);
   };
 
   const handlePublishRoutine = (e: React.FormEvent) => {
@@ -1269,15 +1278,15 @@ export default function CoachWorkoutsPage() {
                     </div>
                   )}
 
-                  {/* Acciones profesionales: Vista previa, PDF con imágenes, WhatsApp */}
-                  <div className="grid grid-cols-3 gap-1.5 pt-1">
+                  {/* Acciones profesionales: Vista previa, PDF con imágenes, Enlace público, WhatsApp */}
+                  <div className="grid grid-cols-2 gap-1.5 pt-1 sm:grid-cols-4">
                     <button
                       type="button"
                       onClick={() => setPreviewWorkout(w)}
                       className="inline-flex h-9 items-center justify-center gap-1 rounded-lg border border-white/10 bg-[#060607] px-2 text-[11px] font-semibold text-zinc-200 transition hover:border-white/25 hover:text-white"
                     >
                       <Eye className="h-3.5 w-3.5 text-emerald-400" />
-                      Ver visual
+                      Visual
                     </button>
                     <button
                       type="button"
@@ -1286,7 +1295,15 @@ export default function CoachWorkoutsPage() {
                       className="inline-flex h-9 items-center justify-center gap-1 rounded-lg border border-white/10 bg-[#060607] px-2 text-[11px] font-semibold text-zinc-200 transition hover:border-white/25 hover:text-white disabled:opacity-50"
                     >
                       <FileDown className="h-3.5 w-3.5 text-emerald-400" />
-                      {exportingPdfId === w.id ? "PDF..." : "PDF Fotos"}
+                      {exportingPdfId === w.id ? "PDF..." : "PDF"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleCopyPublicRoutineLink(w)}
+                      className="inline-flex h-9 items-center justify-center gap-1 rounded-lg border border-white/10 bg-[#060607] px-2 text-[11px] font-semibold text-zinc-200 transition hover:border-emerald-500/40 hover:text-emerald-300"
+                    >
+                      <Link2 className="h-3.5 w-3.5 text-emerald-400" />
+                      Link público
                     </button>
                     <button
                       type="button"

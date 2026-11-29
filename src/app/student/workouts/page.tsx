@@ -11,6 +11,7 @@ import {
   Clock,
   Dumbbell,
   FileDown,
+  Link2,
   Lock,
   MessageCircle,
   Pause,
@@ -28,6 +29,7 @@ import { loadLiveExerciseCatalog } from "@/lib/live-exercise-catalog";
 import { ExerciseLibraryItem } from "@/types/database";
 import {
   buildFriendlyShareSummary,
+  buildPublicRoutineUrl,
   buildWhatsAppShareUrl,
   exportStudentPdf,
 } from "@/lib/pdf-export";
@@ -56,6 +58,7 @@ function StudentWorkoutsContent() {
   } = useApp();
 
   const [exportingPdf, setExportingPdf] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
   const [planBuilderOpen, setPlanBuilderOpen] = useState(false);
   const [liveCatalog, setLiveCatalog] = useState<ExerciseLibraryItem[]>([]);
   const [planSource, setPlanSource] = useState<"coach" | "personal">("coach");
@@ -390,6 +393,20 @@ function StudentWorkoutsContent() {
             {exportingPdf
               ? "Generando PDF..."
               : "PDF con Imágenes"}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              navigator.clipboard?.writeText(
+                buildPublicRoutineUrl(activeWorkout.id)
+              );
+              setCopiedLink(true);
+              setTimeout(() => setCopiedLink(false), 2500);
+            }}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-[#0e0f12] px-3.5 py-2 text-xs font-bold text-zinc-200 transition hover:border-emerald-500/40 hover:text-emerald-300"
+          >
+            <Link2 className="h-3.5 w-3.5 text-emerald-400" />
+            {copiedLink ? "¡Link copiado!" : "Link público"}
           </button>
           <button
             type="button"

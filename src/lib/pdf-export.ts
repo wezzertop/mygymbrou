@@ -1301,78 +1301,220 @@ export async function exportStudentPdf(
   win.document.close();
 }
 
+const PUBLIC_APP_FALLBACK = "https://migymbrou.com";
+
+export function resolveShareBaseUrl(): string {
+  const envUrl = (
+    process.env.NEXT_PUBLIC_SITE_URL ||
+    process.env.NEXT_PUBLIC_APP_URL ||
+    ""
+  )
+    .trim()
+    .replace(/\/+$/, "");
+  if (
+    envUrl &&
+    envUrl.startsWith("http") &&
+    !envUrl.includes("localhost") &&
+    !envUrl.includes("127.0.0.1")
+  ) {
+    return envUrl;
+  }
+  if (typeof window !== "undefined" && window.location?.origin) {
+    const origin = window.location.origin.replace(/\/+$/, "");
+    if (!origin.includes("localhost") && !origin.includes("127.0.0.1")) {
+      return origin;
+    }
+    return origin;
+  }
+  return PUBLIC_APP_FALLBACK;
+}
+
+export function buildPublicRoutineUrl(workoutId: string): string {
+  return `${resolveShareBaseUrl()}/r/${encodeURIComponent(workoutId)}`;
+}
+
+export function buildAppAccessUrl(section: PdfExportSection = "workout"): string {
+  const base = resolveShareBaseUrl();
+  if (section === "workout") return `${base}/student/workouts`;
+  if (section === "diet") return `${base}/student/diet`;
+  if (section === "progress") return `${base}/student/progress`;
+  if (section === "appointments") return `${base}/student/appointments`;
+  return `${base}/student`;
+}
+
+function formatIsoShortEs(iso?: string | null): string {
+  if (!iso) return "";
+  const d = new Date(`${iso}T12:00:00`);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString("es-MX", { day: "numeric", month: "short" });
+}
+
 export function buildFriendlyShareSummary(payload: StudentPdfPayload): string {
-  const { coach, student, workout, diet, assessments, appointments } = payload;
+  const { section, coach, student, workout, diet, assessments, appointments } =
+    payload;
   const caps = getPlanCapabilities(coach.saas_plan_tier);
   const senderBrand = caps.canWhiteLabelStudio
     ? coach.studio_name || coach.brand_name || coach.full_name
     : coach.brand_name || "MiGymBrou";
 
+  const firstName = student.invited_name?.trim().split(" ")[0] || "Atleta";
+  const divider = "━━━━━━━━━━━━━━━━━━";
+
+  const headerTitle =
+    section === "workout"
+      ? "PLAN DE ENTRENAMIENTO"
+      : section === "diet"
+      ? "PLAN NUTRICIONAL"
+      : section === "progress"
+      ? "REPORTE DE PROGRESO"
+      : section === "appointments"
+      ? "AGENDA DE CITAS"
+      : "RESUMEN DE ENTRENAMIENTO";
+
   const lines: string[] = [
-    `Hola ${student.invited_name.split(" ")[0]}, te comparto tu resumen actualizado de ${senderBrand}:`,
+    `*${headerTitle} · ${senderBrand}*`,
+    divider,
+    `Hola *${firstName}*, aquí tienes tu plan actualizado y listo para entrenar:`,
     "",
   ];
 
   const latest = [...assessments].sort((a, b) =>
     b.assessment_date.localeCompare(a.assessment_date)
   )[0];
-  if (latest) {
-    lines.push(
-      `📊 Progreso (${latest.assessment_date}): Peso ${latest.weight_kg} kg${
-        latest.body_fat_percentage !== undefined &&
-        latest.body_fat_percentage !== null
-          ? ` · Grasa ${latest.body_fat_percentage}%`
-          : ""
-      }${
-        latest.muscle_mass_kg !== undefined && latest.muscle_mass_kg !== null
-          ? ` · Músculo ${latest.muscle_mass_kg} kg`
-          : ""
-      }`
-    );
+  if (latest && (section === "full" || section === "progress")) {
+    lines.push("*PROGRESO ANTROPOMÉTRICO*");
+    const metrics = [
+      `Peso: *${latest.weight_kg} kg*`,
+      latest.body_fat_percentage !== undefined &&
+      latest.body_fat_percentage !== null
+        ? `Grasa: *${latest.body_fat_percentage}%*`
+        : null,
+      latest.muscle_mass_kg !== undefined && latest.muscle_mass_kg !== null
+        ? `Músculo: *${latest.muscle_mass_kg} kg*`
+        : null,
+    ]
+      .filter(Boolean)
+      .join("  |  ");
+    lines.push(`• Fecha: ${latest.assessment_date}`);
+    lines.push(`• ${metrics}`);
+    lines.push("");
   }
 
-  if (workout) {
-    lines.push(
-      `🏋️ Rutina activa: ${workout.title} (${workout.days.length} día(s))`
+  if (workout && (section === "full" || section === "workout")) {
+    const totalExercises = workout.days.reduce(
+      (sum, d) => sum + d.exercises.length,
+      0
     );
-    workout.days.slice(0, 4).forEach((d) => {
-      const exList = d.exercises
-        .slice(0, 5)
-        .map((e) => `${e.name} (${e.sets}×${e.reps})`)
+    const levelLabel =
+      workout.level.charAt(0).toUpperCase() + workout.level.slice(1);
+
+    lines.push(`*Rutina:* ${workout.title}`);
+    lines.push(
+      `*Nivel:* ${levelLabel}  |  *Sesiones:* ${workout.days.length} día(s)  |  *Ejercicios:* ${totalExercises}`
+    );
+    if (workout.start_date || workout.end_date) {
+      const rangeStr =
+        workout.start_date && workout.end_date
+          ? `${formatIsoShortEs(workout.start_date)} al ${formatIsoShortEs(
+              workout.end_date
+            )}`
+          : workout.start_date
+          ? `Desde ${formatIsoShortEs(workout.start_date)}`
+          : `Hasta ${formatIsoShortEs(workout.end_date)}`;
+      lines.push(`*Vigencia:* ${rangeStr}`);
+    }
+    if (workout.description) {
+      lines.push(`_${workout.description}_`);
+    }
+    lines.push("");
+
+    workout.days.forEach((d) => {
+      const weekdays = (d.assigned_weekdays || [])
+        .map((wd) => WEEKDAY_NAMES[wd] || "")
+        .filter(Boolean)
         .join(", ");
-      lines.push(
-        `  • Día ${d.day_number} (${d.title}): ${exList}${
-          d.exercises.length > 5 ? ` +${d.exercises.length - 5} más` : ""
-        }`
-      );
+      const daySubtitleParts = [
+        weekdays || null,
+        d.estimated_minutes ? `~${d.estimated_minutes} min` : null,
+      ].filter(Boolean);
+
+      lines.push(`*DÍA ${d.day_number} · ${d.title}*`);
+      if (daySubtitleParts.length > 0) {
+        lines.push(`_(${daySubtitleParts.join(" · ")})_`);
+      }
+
+      d.exercises.forEach((e, idx) => {
+        const specs = [
+          `${e.sets} × ${e.reps}`,
+          e.rest_seconds ? `Desc. ${e.rest_seconds}s` : null,
+          e.target_weight_or_rpe ? e.target_weight_or_rpe : null,
+        ]
+          .filter(Boolean)
+          .join("  |  ");
+
+        lines.push(`  ${idx + 1}. *${e.name}*`);
+        lines.push(`      ${specs}`);
+        if (e.coach_notes) {
+          lines.push(`      _Nota: ${e.coach_notes}_`);
+        }
+      });
+
+      lines.push("");
     });
   }
 
-  if (diet) {
+  if (diet && (section === "full" || section === "diet")) {
+    lines.push(`*PLAN NUTRICIONAL · ${diet.title}*`);
     lines.push(
-      `🥗 Plan nutricional: ${diet.title} — ${diet.daily_calories} kcal (P:${diet.protein_g}g · C:${diet.carbs_g}g · G:${diet.fats_g}g · Agua ${diet.water_liters}L)`
+      `• *${diet.daily_calories} kcal*  |  P: ${diet.protein_g}g  |  C: ${diet.carbs_g}g  |  G: ${diet.fats_g}g`
     );
+    lines.push(`• Hidratación recomendada: *${diet.water_liters} L / día*`);
+    if (diet.meals.length > 0) {
+      diet.meals.forEach((m) => {
+        lines.push(
+          `  • *${m.meal_time}${
+            m.suggested_hour ? ` (${m.suggested_hour})` : ""
+          }:* ${m.foods_description}`
+        );
+      });
+    }
+    lines.push("");
   }
 
   const nextApt = appointments
     .filter((a) => a.status === "scheduled")
     .sort((a, b) => a.scheduled_at.localeCompare(b.scheduled_at))[0];
-  if (nextApt) {
+  if (nextApt && (section === "full" || section === "appointments")) {
+    lines.push("*PRÓXIMA CITA*");
     lines.push(
-      `📅 Próxima cita: ${nextApt.title} — ${new Date(
-        nextApt.scheduled_at
-      ).toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" })} (${
-        nextApt.location_or_link
-      })`
+      `• ${nextApt.title} — ${new Date(nextApt.scheduled_at).toLocaleString(
+        "es-MX",
+        { dateStyle: "medium", timeStyle: "short" }
+      )} (${nextApt.location_or_link})`
     );
+    lines.push("");
   }
 
+  lines.push(divider);
+
+  // Enlace público visual (sin necesidad de registrarse)
+  if (workout?.id) {
+    lines.push("*Ver rutina visual con fotos (sin registro):*");
+    lines.push(buildPublicRoutineUrl(workout.id));
+    lines.push("");
+  }
+
+  // Enlace directo a la App del Alumno
+  lines.push("*Abrir en tu App MiGymBrou (guardar pesos y progreso):*");
+  lines.push(buildAppAccessUrl(section));
+  lines.push("");
+
   lines.push(
-    "",
     caps.canWhiteLabelStudio
-      ? `— ${coach.full_name} · ${senderBrand}`
-      : `— ${coach.full_name} · MiGymBrou`
+      ? `— *${coach.full_name}* · ${senderBrand}`
+      : `— *${coach.full_name}* · ${senderBrand} | MiGymBrou`
   );
+
   return lines.join("\n");
 }
 
