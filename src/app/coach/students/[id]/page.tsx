@@ -158,6 +158,10 @@ export default function Student360Page() {
   const [planStartDate, setPlanStartDate] = useState(
     new Date().toISOString().split("T")[0]
   );
+  const [subscriptionModalOpen, setSubscriptionModalOpen] = useState(false);
+  const [subscriptionModalMode, setSubscriptionModalMode] = useState<
+    "package" | "manual"
+  >("package");
 
   const studentAssessments = useMemo(
     () =>
@@ -372,82 +376,32 @@ export default function Student360Page() {
     <div className="space-y-6">
       {/* Back + Header */}
       <div className="space-y-4">
-        <Link
-          href="/coach/students"
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-400 hover:text-white"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Volver a Mis Alumnos
-        </Link>
+        {/* Unified Top Navigation & Quiet Utility Actions */}
+        <div className="flex items-center justify-between gap-2">
+          <Link
+            href="/coach/students"
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl px-2 text-xs font-medium text-zinc-400 transition hover:bg-white/[0.05] hover:text-white"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            <span>Alumnos</span>
+          </Link>
 
-        <div className="flex flex-col justify-between gap-4 rounded-xl border border-white/[0.08] bg-[#0e0f12] p-4 sm:flex-row sm:items-center sm:p-5">
-          <div className="flex min-w-0 items-center gap-3.5 sm:gap-4">
-            {student.avatar_url ? (
-              <img
-                src={student.avatar_url}
-                alt={student.invited_name}
-                className="h-14 w-14 shrink-0 rounded-full object-cover ring-2 ring-cyan-500/50"
-              />
-            ) : (
-              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-white/[0.06] text-lg font-bold text-emerald-400">
-                {student.invited_name.slice(0, 2).toUpperCase()}
-              </div>
-            )}
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="truncate text-xl font-extrabold text-white">
-                  {student.invited_name}
-                </h1>
-                <VerifiedPersonBadge verified={student.is_verified_identity} />
-                {!student.is_verified_identity && (
-                  <VerificationStatusPill
-                    status={student.verification_status || "unverified"}
-                  />
-                )}
-              </div>
-              <p className="truncate text-xs text-zinc-400">{student.invited_email}</p>
-              <span className="mt-1 inline-block rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
-                {student.fitness_goal || "Plan Personalizado"}
-              </span>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
+          <div className="flex items-center gap-1.5">
+            <IconButton
+              label="Compartir / Reportes PDF"
               variant="secondary"
-              size="sm"
-              tooltip="Compartir expediente o exportar PDF"
+              size="icon"
               onClick={() => setExportModalOpen(true)}
             >
-              <Share2 className="h-3.5 w-3.5 text-emerald-400" />
-              <span>Compartir</span>
-            </Button>
-            <Link
-              href={`/coach/agenda?student=${studentId}`}
-              className={buttonClasses({ variant: "secondary", size: "sm" })}
-            >
-              <Calendar className="h-3.5 w-3.5 text-emerald-400" />
-              <span className="sm:hidden">Cita</span>
-              <span className="hidden sm:inline">Agendar Cita</span>
-            </Link>
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={() => {
-                setActiveTab("assessment");
-                setShowNewForm(true);
-              }}
-            >
-              <Plus className="h-3.5 w-3.5" />
-              <span className="sm:hidden">Medición</span>
-              <span className="hidden sm:inline">Nueva Medición</span>
-            </Button>
+              <Share2 className="h-4 w-4 text-emerald-400" />
+            </IconButton>
             {student.invite_status !== "finalizado" &&
               student.invite_status !== "inactive" && (
                 <IconButton
                   label="Finalizar asesoramiento"
-                  variant="danger"
+                  variant="ghost"
                   size="icon"
+                  className="border border-white/10 bg-white/[0.03] hover:border-rose-500/40 hover:bg-rose-500/10 hover:text-rose-300"
                   onClick={() => {
                     setEndReason("");
                     setEndModalOpen(true);
@@ -456,6 +410,64 @@ export default function Student360Page() {
                   <UserMinus className="h-4 w-4" />
                 </IconButton>
               )}
+          </div>
+        </div>
+
+        {/* Clean Unified Student Profile Card */}
+        <div className="space-y-4 rounded-2xl border border-white/[0.08] bg-[#0e0f12] p-4 sm:p-5">
+          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+            <div className="flex min-w-0 items-center gap-3.5">
+              {student.avatar_url ? (
+                <img
+                  src={student.avatar_url}
+                  alt={student.invited_name}
+                  className="h-14 w-14 shrink-0 rounded-full object-cover ring-2 ring-emerald-500/40"
+                />
+              ) : (
+                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-white/[0.06] text-lg font-bold text-emerald-400">
+                  {student.invited_name.slice(0, 2).toUpperCase()}
+                </div>
+              )}
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h1 className="truncate text-lg font-bold tracking-tight text-white sm:text-2xl">
+                    {student.invited_name}
+                  </h1>
+                  <VerifiedPersonBadge verified={student.is_verified_identity} />
+                  {!student.is_verified_identity && (
+                    <VerificationStatusPill
+                      status={student.verification_status || "unverified"}
+                    />
+                  )}
+                </div>
+                <p className="truncate text-xs text-zinc-400">{student.invited_email}</p>
+                <p className="mt-1 truncate text-xs font-medium text-emerald-400">
+                  {student.fitness_goal || "Plan Personalizado"}
+                </p>
+              </div>
+            </div>
+
+            {/* Symmetrical Primary Actions — Zero Orphan Buttons */}
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0 sm:items-center">
+              <Button
+                variant="primary"
+                size="md"
+                onClick={() => {
+                  setActiveTab("assessment");
+                  setShowNewForm(true);
+                }}
+              >
+                <Plus className="h-4 w-4" />
+                <span>Medición</span>
+              </Button>
+              <Link
+                href={`/coach/agenda?student=${studentId}`}
+                className={buttonClasses({ variant: "secondary", size: "md" })}
+              >
+                <Calendar className="h-4 w-4 text-emerald-400" />
+                <span>Agendar Cita</span>
+              </Link>
+            </div>
           </div>
         </div>
 
@@ -750,15 +762,15 @@ export default function Student360Page() {
         </div>
       )}
 
-      {/* 360° Tabs — Clean Horizontal Pill Bar */}
-      <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-1">
+      {/* 360° Unified 5-Column Segmented Control — 100% Visible on Mobile */}
+      <div className="grid grid-cols-5 gap-1 rounded-2xl border border-white/[0.08] bg-[#0b0c0e] p-1">
         {(
           [
             { key: "assessment", label: "Medidas", icon: Activity },
-            { key: "clinical", label: "Ficha Clínica", icon: ClipboardList },
+            { key: "clinical", label: "Ficha", icon: ClipboardList },
             { key: "workout", label: "Rutina", icon: Dumbbell },
             { key: "diet", label: "Dieta", icon: Utensils },
-            { key: "subscription", label: "Suscripción", icon: CreditCard },
+            { key: "subscription", label: "Plan", icon: CreditCard },
           ] as const
         ).map((tab) => {
           const Icon = tab.icon;
@@ -768,14 +780,14 @@ export default function Student360Page() {
               key={tab.key}
               type="button"
               onClick={() => setActiveTab(tab.key)}
-              className={`inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3.5 text-xs font-semibold transition ${
+              className={`flex min-h-[48px] flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-[11px] font-semibold transition sm:flex-row sm:gap-1.5 sm:text-xs ${
                 active
-                  ? "bg-white text-zinc-950 shadow"
-                  : "border border-white/10 bg-[#0e0f12] text-zinc-400 hover:border-white/25 hover:text-white"
+                  ? "bg-white text-zinc-950 shadow-sm"
+                  : "text-zinc-400 hover:bg-white/[0.04] hover:text-white"
               }`}
             >
-              <Icon className="h-3.5 w-3.5" />
-              <span>{tab.label}</span>
+              <Icon className="h-4 w-4 shrink-0" />
+              <span className="truncate">{tab.label}</span>
             </button>
           );
         })}
@@ -939,8 +951,30 @@ export default function Student360Page() {
             </form>
           </ResponsiveModal>
 
-          {/* Latest Comparison Grid */}
-          {latest && (
+          {/* Latest Comparison Grid or Clean Empty State */}
+          {!latest ? (
+            <div className="rounded-2xl border border-dashed border-white/[0.1] bg-[#0e0f12]/60 px-5 py-10 text-center">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-400">
+                <Activity className="h-6 w-6" />
+              </div>
+              <h3 className="mt-3 text-sm font-semibold text-white sm:text-base">
+                Sin mediciones registradas todavía
+              </h3>
+              <p className="mx-auto mt-1 max-w-xs text-xs leading-relaxed text-zinc-400">
+                Captura el peso, composición corporal y perímetros iniciales para comenzar el seguimiento gráfico.
+              </p>
+              <div className="mt-4 flex justify-center">
+                <Button
+                  variant="emerald"
+                  size="sm"
+                  onClick={() => setShowNewForm(true)}
+                >
+                  <Plus className="h-4 w-4" />
+                  Capturar primera medición
+                </Button>
+              </div>
+            </div>
+          ) : (
             <div className="space-y-4">
               <div className="rounded-xl border border-white/[0.08] bg-[#0e0f12] p-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1265,149 +1299,255 @@ export default function Student360Page() {
         </div>
       )}
 
-      {/* TAB 4: SUSCRIPCIÓN */}
+      {/* TAB 4: SUSCRIPCIÓN — Clean Summary Card + Full-Screen Modal */}
       {activeTab === "subscription" && (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          {/* Quick Assign Coach Plan */}
-          <div className="min-w-0 space-y-4 rounded-xl border border-white/[0.08] bg-[#0e0f12] p-4 sm:p-6 lg:col-span-6">
-            <div className="flex items-center justify-between">
-              <h2 className="text-base font-bold text-white">
-                Asignar o Renovar Plan del Coach
-              </h2>
-              <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-bold text-emerald-300">
+        <div className="space-y-4">
+          <div className="rounded-2xl border border-white/[0.08] bg-[#0e0f12] p-5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">
+                  Plan Activo del Alumno
+                </p>
+                <h2 className="mt-1 text-lg font-bold text-white">
+                  {student.subscription_plan_name}
+                </h2>
+                <p className="mt-0.5 text-sm font-semibold text-emerald-400">
+                  ${student.subscription_price.toLocaleString("es-MX")} MXN
+                </p>
+              </div>
+              <span
+                className={`rounded-full px-3 py-1 text-[11px] font-semibold ${
+                  daysRemaining > 0
+                    ? "bg-emerald-500/15 text-emerald-300"
+                    : "bg-rose-500/15 text-rose-300"
+                }`}
+              >
                 {daysRemaining > 0
                   ? `${daysRemaining} días restantes`
                   : "Vencido"}
               </span>
             </div>
 
-            <div className="rounded-xl border border-white/[0.08] bg-[#060607] p-3.5 text-xs">
-              <p className="text-zinc-400">Plan actual:</p>
-              <p className="mt-0.5 text-sm font-bold text-white">
-                {student.subscription_plan_name} — ${student.subscription_price}
-              </p>
-              <p className="mt-1 flex items-center gap-1.5 text-[11px] text-emerald-300">
-                <Calendar className="h-3.5 w-3.5" />
-                Vence el: {student.expires_at || student.next_billing_date}
-              </p>
+            <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl border border-white/[0.06] bg-[#060607] p-3.5 text-xs">
+              <div>
+                <p className="text-zinc-500">Estado de pago</p>
+                <p className="mt-0.5 font-semibold text-white">
+                  {student.subscription_status === "active"
+                    ? "Activa"
+                    : student.subscription_status === "trial"
+                    ? "Prueba"
+                    : student.subscription_status === "pending_payment"
+                    ? "Pago pendiente"
+                    : "Vencida"}
+                </p>
+              </div>
+              <div>
+                <p className="text-zinc-500">Fecha de vencimiento</p>
+                <p className="mt-0.5 font-semibold text-emerald-300">
+                  {student.expires_at || student.next_billing_date}
+                </p>
+              </div>
             </div>
 
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-zinc-300">
-                Elegir paquete configurado
-              </label>
-              <select
-                value={selectedPlanId}
-                onChange={(e) => setSelectedPlanId(e.target.value)}
-                className="w-full rounded-xl border border-white/15 bg-[#060607] px-3 py-2.5 text-sm text-white"
+            <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <Button
+                variant="primary"
+                size="md"
+                fullWidth
+                onClick={() => {
+                  setSubscriptionModalMode("package");
+                  setSubscriptionModalOpen(true);
+                }}
               >
-                {subscriptionPlans.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name} — ${p.price} ({p.duration_days} días)
-                  </option>
-                ))}
-              </select>
+                <CreditCard className="h-4 w-4" />
+                Cambiar / Renovar Plan
+              </Button>
+              <Button
+                variant="secondary"
+                size="md"
+                fullWidth
+                onClick={() => {
+                  setSubscriptionModalMode("manual");
+                  setSubscriptionModalOpen(true);
+                }}
+              >
+                <Save className="h-4 w-4 text-emerald-400" />
+                Ajuste Manual
+              </Button>
             </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-zinc-300">
-                Fecha de inicio (calcula vencimiento automático)
-              </label>
-              <input
-                type="date"
-                value={planStartDate}
-                onChange={(e) => setPlanStartDate(e.target.value)}
-                className="w-full rounded-xl border border-white/15 bg-[#060607] px-3.5 py-2.5 text-sm text-white"
-              />
-            </div>
-
-            <button
-              type="button"
-              onClick={() => {
-                if (!selectedPlanId) return;
-                assignSubscriptionPlanToStudent(
-                  student.id,
-                  selectedPlanId,
-                  planStartDate
-                );
-                showToast(
-                  "Plan asignado. Fecha de vencimiento y permisos actualizados en la app del alumno."
-                );
-              }}
-              className="w-full rounded-xl bg-white hover:bg-zinc-200 py-3 text-xs font-bold text-zinc-950"
-            >
-              Aplicar Plan y Calcular Vencimiento
-            </button>
           </div>
 
-          {/* Manual override */}
-          <form
-            onSubmit={handleSaveSubscription}
-            className="min-w-0 space-y-4 rounded-xl border border-white/[0.08] bg-[#0e0f12] p-4 sm:p-6 lg:col-span-6"
-          >
-            <h2 className="text-base font-bold text-white">
-              Ajuste Manual de Suscripción
-            </h2>
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-zinc-300">
-                Nombre del Plan
-              </label>
-              <input
-                type="text"
-                value={subPlan}
-                onChange={(e) => setSubPlan(e.target.value)}
-                className="w-full rounded-xl border border-white/15 bg-[#060607] px-3.5 py-2.5 text-sm text-white"
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-zinc-300">
-                  Estado de Pago
-                </label>
-                <select
-                  value={subStatus}
-                  onChange={(e) =>
-                    setSubStatus(e.target.value as SubscriptionStatus)
-                  }
-                  className="w-full rounded-xl border border-white/15 bg-[#060607] px-3 py-2.5 text-sm text-white"
+          {/* Full-Screen Mobile / Modal: Gestionar Suscripción */}
+          <ResponsiveModal
+            open={subscriptionModalOpen}
+            onClose={() => setSubscriptionModalOpen(false)}
+            title="Gestionar Suscripción"
+            subtitle={student.invited_name}
+            icon={
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-400">
+                <CreditCard className="h-4 w-4" />
+              </span>
+            }
+            maxWidthClass="sm:max-w-lg"
+            footer={
+              subscriptionModalMode === "package" ? (
+                <Button
+                  variant="primary"
+                  size="lg"
+                  fullWidth
+                  disabled={!selectedPlanId}
+                  onClick={() => {
+                    if (!selectedPlanId) return;
+                    assignSubscriptionPlanToStudent(
+                      student.id,
+                      selectedPlanId,
+                      planStartDate
+                    );
+                    setSubscriptionModalOpen(false);
+                    showToast(
+                      "Plan asignado. Fecha de vencimiento y permisos actualizados."
+                    );
+                  }}
                 >
-                  <option value="active">Activa</option>
-                  <option value="trial">Prueba</option>
-                  <option value="pending_payment">Pago pendiente</option>
-                  <option value="expired">Vencida</option>
-                </select>
+                  Aplicar Plan y Calcular Vencimiento
+                </Button>
+              ) : (
+                <Button
+                  type="submit"
+                  form="student-manual-subscription-form"
+                  variant="emerald"
+                  size="lg"
+                  fullWidth
+                >
+                  <Save className="h-4 w-4" />
+                  Guardar Ajuste Manual
+                </Button>
+              )
+            }
+          >
+            <div className="space-y-4">
+              {/* Mode Switcher */}
+              <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-white/[0.08] bg-[#060607] p-1">
+                <button
+                  type="button"
+                  onClick={() => setSubscriptionModalMode("package")}
+                  className={`h-9 rounded-lg text-xs font-semibold transition ${
+                    subscriptionModalMode === "package"
+                      ? "bg-white text-zinc-950"
+                      : "text-zinc-400 hover:text-white"
+                  }`}
+                >
+                  Paquete del Coach
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSubscriptionModalMode("manual")}
+                  className={`h-9 rounded-lg text-xs font-semibold transition ${
+                    subscriptionModalMode === "manual"
+                      ? "bg-white text-zinc-950"
+                      : "text-zinc-400 hover:text-white"
+                  }`}
+                >
+                  Ajuste Manual
+                </button>
               </div>
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-zinc-300">
-                  Costo ($)
-                </label>
-                <input
-                  type="number"
-                  value={subPrice}
-                  onChange={(e) => setSubPrice(e.target.value)}
-                  className="w-full rounded-xl border border-white/15 bg-[#060607] px-3.5 py-2.5 text-sm text-white"
-                />
-              </div>
+
+              {subscriptionModalMode === "package" ? (
+                <div className="space-y-4">
+                  <div>
+                    <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+                      Elegir paquete configurado
+                    </label>
+                    <select
+                      value={selectedPlanId}
+                      onChange={(e) => setSelectedPlanId(e.target.value)}
+                      className={UI_INPUT.select}
+                    >
+                      {subscriptionPlans.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name} — ${p.price} ({p.duration_days} días)
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+                      Fecha de inicio (calcula vencimiento automático)
+                    </label>
+                    <input
+                      type="date"
+                      value={planStartDate}
+                      onChange={(e) => setPlanStartDate(e.target.value)}
+                      className={UI_INPUT.base}
+                    />
+                  </div>
+                </div>
+              ) : (
+                <form
+                  id="student-manual-subscription-form"
+                  onSubmit={(e) => {
+                    handleSaveSubscription(e);
+                    setSubscriptionModalOpen(false);
+                  }}
+                  className="space-y-4"
+                >
+                  <div>
+                    <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+                      Nombre del Plan
+                    </label>
+                    <input
+                      type="text"
+                      value={subPlan}
+                      onChange={(e) => setSubPlan(e.target.value)}
+                      className={UI_INPUT.base}
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+                        Estado de Pago
+                      </label>
+                      <select
+                        value={subStatus}
+                        onChange={(e) =>
+                          setSubStatus(e.target.value as SubscriptionStatus)
+                        }
+                        className={UI_INPUT.select}
+                      >
+                        <option value="active">Activa</option>
+                        <option value="trial">Prueba</option>
+                        <option value="pending_payment">Pago pendiente</option>
+                        <option value="expired">Vencida</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+                        Costo ($)
+                      </label>
+                      <input
+                        type="number"
+                        value={subPrice}
+                        onChange={(e) => setSubPrice(e.target.value)}
+                        className={UI_INPUT.base}
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+                      Fecha de vencimiento / corte
+                    </label>
+                    <input
+                      type="date"
+                      value={subDate}
+                      onChange={(e) => setSubDate(e.target.value)}
+                      className={UI_INPUT.base}
+                    />
+                  </div>
+                </form>
+              )}
             </div>
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-zinc-300">
-                Fecha de vencimiento / corte
-              </label>
-              <input
-                type="date"
-                value={subDate}
-                onChange={(e) => setSubDate(e.target.value)}
-                className="w-full rounded-xl border border-white/15 bg-[#060607] px-3.5 py-2.5 text-sm text-white"
-              />
-            </div>
-            <button
-              type="submit"
-              className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/[0.06] px-5 py-3 text-xs font-bold text-white hover:bg-white/[0.12]"
-            >
-              <Save className="h-4 w-4" />
-              Guardar Ajuste Manual
-            </button>
-          </form>
+          </ResponsiveModal>
         </div>
       )}
     </div>
