@@ -27,6 +27,8 @@ import { DemoModeBanner } from "@/components/DemoModeBanner";
 import { CoachQuickActionsFab } from "@/components/CoachQuickActionsFab";
 import { CoachVerificationGraceBanner } from "@/components/CoachVerificationGraceBanner";
 import { LegalAcceptanceGate } from "@/components/LegalAcceptanceGate";
+import { ProfileAvatarWithStatus } from "@/components/ProfileAvatarWithStatus";
+import { StatusModalHost } from "@/components/StatusModalHost";
 
 const COACH_NAV = [
   { href: "/coach", label: "Inicio", icon: LayoutDashboard, exact: true },
@@ -234,13 +236,18 @@ export function CoachShell({ children }: { children: React.ReactNode }) {
             href="/coach/profile"
             className="flex items-center gap-3 rounded-xl border border-white/[0.06] bg-white/[0.02] p-2.5 transition hover:border-white/15 hover:bg-white/[0.05]"
           >
-            <img
-              src={
+            <ProfileAvatarWithStatus
+              userId={coachProfile.id || authUserId || "coach-1"}
+              name={coachProfile.full_name}
+              avatarUrl={
                 coachProfile.avatar_url ||
                 "https://images.unsplash.com/photo-1567013127542-490d757e51fc?auto=format&fit=crop&w=128&q=80"
               }
-              alt={coachProfile.full_name}
-              className="h-9 w-9 rounded-full object-cover ring-1 ring-white/15"
+              viewerRole="coach"
+              size="sm"
+              stopPropagation
+              profileActionLabel="Ir a Mi Perfil"
+              profileHref="/coach/profile"
             />
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1">
@@ -304,22 +311,19 @@ export function CoachShell({ children }: { children: React.ReactNode }) {
             <SmartNotificationsCenter role="coach" />
 
             <div className="relative">
-              <button
-                type="button"
-                onClick={() => setAccountMenuOpen((o) => !o)}
-                aria-label="Menú de cuenta Coach"
-                aria-expanded={accountMenuOpen}
-                className="flex h-9 w-9 items-center justify-center rounded-full ring-1 ring-white/20 transition hover:ring-emerald-400/60"
-              >
-                <img
-                  src={
-                    coachProfile.avatar_url ||
-                    "https://images.unsplash.com/photo-1567013127542-490d757e51fc?auto=format&fit=crop&w=128&q=80"
-                  }
-                  alt={coachProfile.full_name}
-                  className="h-9 w-9 rounded-full object-cover"
-                />
-              </button>
+              <ProfileAvatarWithStatus
+                userId={coachProfile.id || authUserId || "coach-1"}
+                name={coachProfile.full_name}
+                avatarUrl={
+                  coachProfile.avatar_url ||
+                  "https://images.unsplash.com/photo-1567013127542-490d757e51fc?auto=format&fit=crop&w=128&q=80"
+                }
+                viewerRole="coach"
+                size="sm"
+                profileActionLabel="Ver opciones / Mi perfil"
+                onOpenProfile={() => setAccountMenuOpen((o) => !o)}
+                ariaLabel="Menú de cuenta Coach"
+              />
 
               {accountMenuOpen && (
                 <>
@@ -474,6 +478,7 @@ export function CoachShell({ children }: { children: React.ReactNode }) {
         </nav>
       </div>
       <LegalAcceptanceGate role="coach" />
+      <StatusModalHost viewerRole="coach" />
     </div>
   );
 }

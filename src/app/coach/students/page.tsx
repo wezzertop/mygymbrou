@@ -20,6 +20,7 @@ import {
   VerifiedPersonBadge,
 } from "@/components/VerificationBadge";
 import { InviteStudentModal } from "@/components/InviteStudentModal";
+import { ProfileAvatarWithStatus } from "@/components/ProfileAvatarWithStatus";
 import { isPendingInviteStatus } from "@/lib/student-record-constants";
 import { Button, IconButton, ResponsiveModal, StepGuideCard, UI_INPUT } from "@/components/ui";
 
@@ -312,17 +313,18 @@ function CoachStudentsContent() {
             >
               <div className="flex min-w-0 items-start justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-3">
-                  {st.avatar_url ? (
-                    <img
-                      src={st.avatar_url}
-                      alt={st.invited_name}
-                      className="h-12 w-12 shrink-0 rounded-full object-cover ring-2 ring-white/10 transition group-hover:ring-emerald-500/40"
-                    />
-                  ) : (
-                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white/[0.06] text-sm font-bold text-emerald-400">
-                      {st.invited_name.slice(0, 2).toUpperCase()}
-                    </div>
-                  )}
+                  <ProfileAvatarWithStatus
+                    userId={st.student_id}
+                    name={st.invited_name}
+                    avatarUrl={st.avatar_url}
+                    viewerRole="coach"
+                    size="md"
+                    stopPropagation
+                    profileActionLabel="Ver expediente"
+                    profileHref={
+                      st.student_id ? `/coach/students/${st.student_id}` : undefined
+                    }
+                  />
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
                       <h2 className="truncate text-base font-bold text-white transition group-hover:text-emerald-300">

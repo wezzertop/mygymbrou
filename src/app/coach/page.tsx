@@ -19,7 +19,6 @@ import {
 import { getDaysRemaining, useApp } from "@/context/AppContext";
 import { getSaasPlanById } from "@/lib/saas-plans";
 import { DynamicBannerHeader } from "@/components/DynamicBannerHeader";
-import { StatusStoriesBar } from "@/components/StatusStoriesBar";
 import { Button, ResponsiveModal, UI_INPUT } from "@/components/ui";
 
 type RosterFilter = "all" | "active" | "expiring" | "expired" | "pending";
@@ -158,10 +157,7 @@ export default function CoachDashboardPage() {
   };
 
   return (
-    <div className="space-y-5">
-      {/* Estados Temporales 24h — Ubicación estratégica superior sin fricción */}
-      <StatusStoriesBar viewerRole="coach" />
-
+    <div className="space-y-6">
       {/* Dynamic Cover + Motivational Quote Header */}
       <DynamicBannerHeader
         role="coach"

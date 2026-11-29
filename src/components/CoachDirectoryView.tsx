@@ -26,6 +26,7 @@ import {
 } from "@/components/VerificationBadge";
 import { DiplomaViewerModal } from "@/components/DiplomaViewerModal";
 import { FollowButton } from "@/components/FollowButton";
+import { ProfileAvatarWithStatus } from "@/components/ProfileAvatarWithStatus";
 import { Button, ResponsiveModal, UI_INPUT } from "@/components/ui";
 
 export function CoachDirectoryView({
@@ -272,15 +273,20 @@ export function CoachDirectoryView({
                   {/* Coach Identity & Bio */}
                   <div className="flex flex-1 flex-col gap-4 sm:flex-row">
                     <div className="relative shrink-0 self-start">
-                      <img
-                        src={displayAvatar}
-                        alt={coach.full_name}
-                        className="h-20 w-20 rounded-xl object-cover ring-2 ring-cyan-500/40"
+                      <ProfileAvatarWithStatus
+                        userId={coach.id}
+                        name={coach.full_name}
+                        avatarUrl={displayAvatar}
+                        viewerRole="student"
+                        size="lg"
+                        className="h-20 w-20"
+                        profileActionLabel="Solicitar / Ver Coach"
+                        onOpenProfile={() => openInquiryModal(coach)}
                       />
                       {coach.is_verified_identity && (
                         <span
                           title="Persona Real Verificada"
-                          className="absolute -bottom-1.5 -right-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-sky-500 text-zinc-950 ring-2 ring-[#0b1120]"
+                          className="pointer-events-none absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full bg-sky-500 text-zinc-950 ring-2 ring-[#0b1120]"
                         >
                           <BadgeCheck className="h-4 w-4" />
                         </span>

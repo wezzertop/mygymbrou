@@ -27,6 +27,9 @@ import { SmartNotificationsCenter } from "@/components/SmartNotificationsCenter"
 import { PwaInstallButton } from "@/components/PwaInstallPrompt";
 import { DemoModeBanner } from "@/components/DemoModeBanner";
 import { LegalAcceptanceGate } from "@/components/LegalAcceptanceGate";
+import { ProfileAvatarWithStatus } from "@/components/ProfileAvatarWithStatus";
+import { StatusModalHost } from "@/components/StatusModalHost";
+import { StudentQuickActionsFab } from "@/components/StudentQuickActionsFab";
 
 const STUDENT_NAV = [
   { href: "/student", label: "Inicio", icon: Home, exact: true },
@@ -371,24 +374,21 @@ export function StudentShell({ children }: { children: React.ReactNode }) {
               </Link>
             </div>
 
-            {/* Mobile clean Avatar Account Menu */}
+            {/* Mobile clean Avatar Account Menu (with Status ring when active) */}
             <div className="relative lg:hidden">
-              <button
-                type="button"
-                onClick={() => setAccountMenuOpen((o) => !o)}
-                aria-label="Menú de cuenta Alumno"
-                aria-expanded={accountMenuOpen}
-                className="flex h-9 w-9 items-center justify-center rounded-full ring-1 ring-white/20 transition hover:ring-emerald-400/60"
-              >
-                <img
-                  src={
-                    studentProfile.avatar_url ||
-                    "https://images.unsplash.com/photo-1548690312-e3b507d8c110?auto=format&fit=crop&w=128&q=80"
-                  }
-                  alt={studentProfile.full_name}
-                  className="h-9 w-9 rounded-full object-cover"
-                />
-              </button>
+              <ProfileAvatarWithStatus
+                userId={studentProfile.id || authUserId || "student-1"}
+                name={studentProfile.full_name}
+                avatarUrl={
+                  studentProfile.avatar_url ||
+                  "https://images.unsplash.com/photo-1548690312-e3b507d8c110?auto=format&fit=crop&w=128&q=80"
+                }
+                viewerRole="student"
+                size="sm"
+                profileActionLabel="Ver opciones / Mi perfil"
+                onOpenProfile={() => setAccountMenuOpen((o) => !o)}
+                ariaLabel="Menú de cuenta Alumno"
+              />
 
               {accountMenuOpen && (
                 <>
@@ -543,7 +543,9 @@ export function StudentShell({ children }: { children: React.ReactNode }) {
           </div>
         </nav>
       </div>
+      <StudentQuickActionsFab />
       <LegalAcceptanceGate role="student" />
+      <StatusModalHost viewerRole="student" />
     </div>
   );
 }

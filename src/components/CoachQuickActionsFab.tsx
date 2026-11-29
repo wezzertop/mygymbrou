@@ -10,12 +10,14 @@ import {
   CreditCard,
   Dumbbell,
   Plus,
+  Sparkles,
   UserPlus,
   Utensils,
   X,
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
 import { subscribeFabSuppressed } from "@/components/ui";
+import { openStatusComposer } from "@/lib/status-events";
 
 const FAB_ENABLED_PREFIXES = [
   "/coach",
@@ -106,6 +108,17 @@ export function CoachQuickActionsFab() {
       <div className="bottom-above-nav fixed right-4 z-40 flex flex-col items-end gap-2 lg:bottom-8 lg:right-8">
         {open && (
           <div className="flex flex-col items-end gap-2 pb-1">
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false);
+                openStatusComposer();
+              }}
+              className="flex h-10 items-center gap-2.5 rounded-full border border-emerald-400/50 bg-[#0e0f12] px-4 text-xs font-semibold text-emerald-300 shadow-xl transition hover:bg-emerald-500/15"
+            >
+              <Sparkles className="h-4 w-4 shrink-0 text-[#00FF90]" />
+              <span className="whitespace-nowrap">Publicar estado (24h)</span>
+            </button>
             {actions.map((action) => {
               const Icon = action.icon;
               return (

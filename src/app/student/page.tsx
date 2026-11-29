@@ -21,7 +21,6 @@ import {
 import { getDaysRemaining, useApp } from "@/context/AppContext";
 import { DynamicBannerHeader } from "@/components/DynamicBannerHeader";
 import { PendingCoachInvitesBanner } from "@/components/PendingCoachInvitesBanner";
-import { StatusStoriesBar } from "@/components/StatusStoriesBar";
 
 export default function StudentDailyHomePage() {
   const {
@@ -199,11 +198,8 @@ export default function StudentDailyHomePage() {
   const firstName = studentProfile.full_name?.split(" ")[0] || "Atleta";
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <PendingCoachInvitesBanner />
-
-      {/* Estados Temporales 24h — Ubicación estratégica superior sin fricción */}
-      <StatusStoriesBar viewerRole="student" />
 
       {/* Dynamic Cover + Motivational Quote Header */}
       <DynamicBannerHeader

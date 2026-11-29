@@ -37,6 +37,7 @@ import {
   VerifiedPersonBadge,
 } from "@/components/VerificationBadge";
 import { FollowButton } from "@/components/FollowButton";
+import { ProfileAvatarWithStatus } from "@/components/ProfileAvatarWithStatus";
 import {
   buildFriendlyShareSummary,
   buildWhatsAppShareUrl,
@@ -419,17 +420,15 @@ export default function Student360Page() {
         <div className="space-y-4 rounded-2xl border border-white/[0.08] bg-[#0e0f12] p-4 sm:p-5">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
             <div className="flex min-w-0 items-center gap-3.5">
-              {student.avatar_url ? (
-                <img
-                  src={student.avatar_url}
-                  alt={student.invited_name}
-                  className="h-14 w-14 shrink-0 rounded-full object-cover ring-2 ring-emerald-500/40"
-                />
-              ) : (
-                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-white/[0.06] text-lg font-bold text-emerald-400">
-                  {student.invited_name.slice(0, 2).toUpperCase()}
-                </div>
-              )}
+              <ProfileAvatarWithStatus
+                userId={student.student_id}
+                name={student.invited_name}
+                avatarUrl={student.avatar_url}
+                viewerRole="coach"
+                size="lg"
+                profileActionLabel="Ver ficha clínica"
+                onOpenProfile={() => setActiveTab("clinical")}
+              />
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <h1 className="truncate text-lg font-bold tracking-tight text-white sm:text-2xl">
