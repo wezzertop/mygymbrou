@@ -1,7 +1,6 @@
 "use client";
 
 import React from "react";
-import Link from "next/link";
 import { useApp } from "@/context/AppContext";
 import { getPlanCapabilities } from "@/lib/saas-plans";
 
@@ -19,7 +18,7 @@ const AD_320X50_SRCDOC = `<!DOCTYPE html>
       html, body {
         margin: 0;
         padding: 0;
-        background: transparent;
+        background: #0b0c0e;
         overflow: hidden;
         display: flex;
         align-items: center;
@@ -28,6 +27,20 @@ const AD_320X50_SRCDOC = `<!DOCTYPE html>
         height: 50px;
       }
     </style>
+    <script>
+      (function () {
+        var lastUserClickAt = 0;
+        window.addEventListener("pointerdown", function () { lastUserClickAt = Date.now(); }, true);
+        window.addEventListener("click", function () { lastUserClickAt = Date.now(); }, true);
+        var nativeOpen = window.open;
+        window.open = function () {
+          if (Date.now() - lastUserClickAt > 1200) {
+            return null;
+          }
+          return nativeOpen.apply(window, arguments);
+        };
+      })();
+    </script>
   </head>
   <body>
     <script>
@@ -44,11 +57,10 @@ const AD_320X50_SRCDOC = `<!DOCTYPE html>
 </html>`;
 
 /**
- * Banner compacto 320x50 visible únicamente en Plan Free.
- * Desaparece automáticamente para el Coach y sus Alumnos al contratar cualquier plan de pago.
+ * Banner discreto y compacto 320x50 ubicado en la parte superior (solo Plan Free).
+ * Sin contorno voluminoso ni aperturas automáticas: solo abre enlace si el usuario hace clic.
  */
 export function FreeTierAdSlot({
-  viewerRole = "student",
   className = "",
 }: FreeTierAdSlotProps) {
   const { hydrated, coachProfile } = useApp();
@@ -62,20 +74,9 @@ export function FreeTierAdSlot({
   return (
     <aside
       aria-label="Espacio publicitario Plan Free"
-      className={`flex flex-col items-center justify-center rounded-xl border border-white/[0.06] bg-[#0e0f12] px-3 py-2.5 ${className}`}
+      className={`flex w-full items-center justify-center ${className}`}
     >
-      <div className="mb-1.5 flex w-full max-w-[320px] items-center justify-between text-[10px] text-zinc-500">
-        <span className="uppercase tracking-wider">Publicidad · Plan Free</span>
-        {viewerRole === "coach" && (
-          <Link
-            href="/coach/plans?tab=saas"
-            className="font-medium text-emerald-400 transition hover:text-emerald-300"
-          >
-            Quitar anuncios →
-          </Link>
-        )}
-      </div>
-      <div className="flex h-[50px] w-full max-w-[320px] items-center justify-center overflow-hidden rounded-lg bg-[#060607]">
+      <div className="flex h-[50px] w-full max-w-[320px] items-center justify-center overflow-hidden rounded-lg bg-[#0b0c0e]">
         <iframe
           title="Anuncio MiGymBrou"
           srcDoc={AD_320X50_SRCDOC}

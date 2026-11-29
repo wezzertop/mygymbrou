@@ -78,7 +78,7 @@ export function CoachQuickActionsFab() {
     },
     {
       label: "Agendar Cita",
-      href: "/coach/agenda",
+      href: "/coach/agenda?new=true",
       icon: CalendarPlus,
     },
     {

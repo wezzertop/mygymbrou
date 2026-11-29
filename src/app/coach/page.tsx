@@ -18,7 +18,6 @@ import {
 import { getDaysRemaining, useApp } from "@/context/AppContext";
 import { getSaasPlanById } from "@/lib/saas-plans";
 import { DynamicBannerHeader } from "@/components/DynamicBannerHeader";
-import { FreeTierAdSlot } from "@/components/FreeTierAdSlot";
 import { Button, ResponsiveModal, UI_INPUT } from "@/components/ui";
 
 type RosterFilter = "all" | "active" | "expiring" | "expired" | "pending";
@@ -291,9 +290,6 @@ export default function CoachDashboardPage() {
           </button>
         </div>
       </section>
-
-      {/* Strategic Visible Ad Slot (320x50 — Only on Free plan) */}
-      <FreeTierAdSlot viewerRole="coach" />
 
       {/* Main Two-Column Content */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
