@@ -31,7 +31,13 @@ import {
   SAAS_PLANS_MXN,
   SaasPlanTier,
 } from "@/lib/saas-plans";
-import { Button, ResponsiveModal, StepGuideCard, UI_INPUT } from "@/components/ui";
+import {
+  Button,
+  ResponsiveModal,
+  StepGuideCard,
+  StudentSelector,
+  UI_INPUT,
+} from "@/components/ui";
 
 const COACHING_LABELS: Record<CoachingMode, string> = {
   none: "Sin sesiones 1:1",
@@ -459,71 +465,65 @@ function CoachPlansContent() {
           Planes y Dietas
         </h1>
 
-        <div className="flex items-center gap-2 rounded-xl border border-white/[0.08] bg-[#0e0f12] px-3 py-2 text-xs">
-          <span className="shrink-0 text-zinc-400">Alumno:</span>
-          {students.length > 0 ? (
-            <select
-              aria-label="Seleccionar alumno para asignación rápida"
-              value={selectedRelationId}
-              onChange={(e) => setSelectedRelationId(e.target.value)}
-              className="min-w-0 flex-1 bg-transparent font-bold text-emerald-400 outline-none"
-            >
-              {students.map((s) => (
-                <option key={s.id} value={s.id} className="bg-[#0e0f12] text-white">
-                  {s.invited_name}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <span className="font-semibold text-zinc-500">Sin alumnos</span>
-          )}
-        </div>
+        <StudentSelector
+          value={selectedRelationId}
+          onChange={setSelectedRelationId}
+          label="Asignar a"
+          placeholder="Sin alumnos activos"
+          className="w-full sm:w-64"
+          options={students.map((s) => ({
+            value: s.id,
+            label: s.invited_name,
+            subtitle: s.subscription_plan_name || s.invited_email,
+            avatarUrl: s.avatar_url,
+          }))}
+        />
       </div>
 
       {toast && (
         <div className="flex items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-4 py-3 text-xs font-semibold text-emerald-300">
-          <CheckCircle2 className="h-4 w-4" />
+          <CheckCircle2 className="h-4 w-4 shrink-0" />
           {toast}
         </div>
       )}
 
-      {/* Tabs */}
-      <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-white/[0.08] bg-[#060607] p-1.5 sm:max-w-xl">
+      {/* Tabs — Crisp 3-Col Segmented Bar (No Truncation) */}
+      <div className="grid grid-cols-3 gap-1 rounded-2xl border border-white/[0.08] bg-[#0b0c0e] p-1 sm:max-w-xl">
         <button
           type="button"
           onClick={() => setTab("subscriptions")}
-          className={`flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-bold transition ${
+          className={`flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-semibold transition ${
             tab === "subscriptions"
-              ? "bg-white text-zinc-950"
+              ? "bg-white text-zinc-950 shadow-sm"
               : "text-zinc-400 hover:text-white"
           }`}
         >
           <CreditCard className="h-4 w-4 shrink-0" />
-          <span className="truncate">Paquetes ({subscriptionPlans.length})</span>
+          <span>Paquetes</span>
         </button>
         <button
           type="button"
           onClick={() => setTab("diets")}
-          className={`flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-bold transition ${
+          className={`flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-semibold transition ${
             tab === "diets"
-              ? "bg-emerald-500 text-zinc-950"
+              ? "bg-emerald-500 text-zinc-950 shadow-sm"
               : "text-zinc-400 hover:text-white"
           }`}
         >
           <Utensils className="h-4 w-4 shrink-0" />
-          <span className="truncate">Dietas ({nutritionPlans.length})</span>
+          <span>Dietas</span>
         </button>
         <button
           type="button"
           onClick={() => setTab("saas")}
-          className={`flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-bold transition ${
+          className={`flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-semibold transition ${
             tab === "saas"
-              ? "bg-white hover:bg-zinc-200 text-zinc-950"
+              ? "bg-white text-zinc-950 shadow-sm"
               : "text-zinc-400 hover:text-white"
           }`}
         >
           <Crown className="h-4 w-4 shrink-0" />
-          <span className="truncate">Mi Plan MXN</span>
+          <span>Mi Plan</span>
         </button>
       </div>
 

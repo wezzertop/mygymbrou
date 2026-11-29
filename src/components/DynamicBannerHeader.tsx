@@ -290,7 +290,7 @@ export function DynamicBannerHeader({
           </div>
 
           {actions && (
-            <div className="flex w-full shrink-0 items-center gap-2 pt-1 sm:w-auto sm:pt-0">
+            <div className="flex w-full flex-wrap items-center gap-2 pt-1 sm:w-auto sm:flex-nowrap sm:pt-0">
               {actions}
             </div>
           )}

@@ -8,6 +8,7 @@ import {
   ChevronRight,
   Inbox,
   Search,
+  Share2,
   UserMinus,
   UserPlus,
   X,
@@ -382,7 +383,20 @@ function CoachStudentsContent() {
                   </p>
                 </div>
 
-                <div className="flex shrink-0 items-center gap-2">
+                <div className="flex shrink-0 items-center gap-1.5">
+                  {st.student_id && (
+                    <IconButton
+                      label={`Compartir expediente de ${st.invited_name}`}
+                      variant="secondary"
+                      size="icon"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        router.push(`/coach/students/${st.student_id}?share=true`);
+                      }}
+                    >
+                      <Share2 className="h-4 w-4 text-emerald-400" />
+                    </IconButton>
+                  )}
                   {!isEnded && (
                     <IconButton
                       label={`Finalizar asesoramiento de ${st.invited_name}`}

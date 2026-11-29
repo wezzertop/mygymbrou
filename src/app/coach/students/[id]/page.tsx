@@ -107,7 +107,9 @@ export default function Student360Page() {
   } = useApp();
 
   const [showIdPreview, setShowIdPreview] = useState(false);
-  const [exportModalOpen, setExportModalOpen] = useState(false);
+  const [exportModalOpen, setExportModalOpen] = useState(
+    searchParams.get("share") === "true"
+  );
   const [endModalOpen, setEndModalOpen] = useState(false);
   const [endReason, setEndReason] = useState("");
 
@@ -387,14 +389,6 @@ export default function Student360Page() {
           </Link>
 
           <div className="flex items-center gap-1.5">
-            <IconButton
-              label="Compartir / Reportes PDF"
-              variant="secondary"
-              size="icon"
-              onClick={() => setExportModalOpen(true)}
-            >
-              <Share2 className="h-4 w-4 text-emerald-400" />
-            </IconButton>
             {student.invite_status !== "finalizado" &&
               student.invite_status !== "inactive" && (
                 <IconButton
@@ -447,26 +441,42 @@ export default function Student360Page() {
               </div>
             </div>
 
-            {/* Symmetrical Primary Actions — Zero Orphan Buttons */}
-            <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0 sm:items-center">
+            {/* Strategic Unified 3-Button Action Bar — Right Under the Thumb */}
+            <div className="grid grid-cols-3 gap-2 sm:flex sm:shrink-0 sm:items-center">
               <Button
                 variant="primary"
-                size="md"
+                size="sm"
+                className="h-10 px-2.5 sm:px-4"
                 onClick={() => {
                   setActiveTab("assessment");
                   setShowNewForm(true);
                 }}
               >
-                <Plus className="h-4 w-4" />
+                <Plus className="h-3.5 w-3.5 shrink-0" />
                 <span>Medición</span>
               </Button>
               <Link
                 href={`/coach/agenda?student=${studentId}`}
-                className={buttonClasses({ variant: "secondary", size: "md" })}
+                className={buttonClasses({
+                  variant: "secondary",
+                  size: "sm",
+                  className: "h-10 px-2.5 sm:px-4",
+                })}
               >
-                <Calendar className="h-4 w-4 text-emerald-400" />
-                <span>Agendar Cita</span>
+                <Calendar className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                <span className="sm:hidden">Cita</span>
+                <span className="hidden sm:inline">Agendar Cita</span>
               </Link>
+              <Button
+                variant="secondary"
+                size="sm"
+                className="h-10 px-2.5 sm:px-4"
+                tooltip="Compartir expediente o exportar PDF"
+                onClick={() => setExportModalOpen(true)}
+              >
+                <Share2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                <span>Compartir</span>
+              </Button>
             </div>
           </div>
         </div>

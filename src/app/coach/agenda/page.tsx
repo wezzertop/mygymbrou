@@ -22,6 +22,7 @@ import {
   Button,
   ResponsiveModal,
   StepGuideCard,
+  StudentSelector,
   UI_INPUT,
 } from "@/components/ui";
 
@@ -303,19 +304,20 @@ function CoachAgendaContent() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <select
-            aria-label="Filtrar por alumno"
+          <StudentSelector
             value={filterStudentId}
-            onChange={(e) => setFilterStudentId(e.target.value)}
-            className="h-9 rounded-xl border border-white/10 bg-[#0e0f12] px-3 text-xs font-medium text-white outline-none focus:border-emerald-500/60"
-          >
-            <option value="all">Todos los alumnos</option>
-            {activeStudents.map((s) => (
-              <option key={s.id} value={s.student_id || ""}>
-                {s.invited_name}
-              </option>
-            ))}
-          </select>
+            onChange={setFilterStudentId}
+            allowAll
+            allLabel="Todos"
+            compact
+            className="min-w-[140px] flex-1 sm:w-48 sm:flex-none"
+            options={activeStudents.map((s) => ({
+              value: s.student_id || "",
+              label: s.invited_name,
+              subtitle: s.subscription_plan_name,
+              avatarUrl: s.avatar_url,
+            }))}
+          />
 
           <div className="flex rounded-xl border border-white/[0.08] bg-[#060607] p-1 text-xs font-semibold">
             <button

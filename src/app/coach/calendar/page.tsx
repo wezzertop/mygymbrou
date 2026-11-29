@@ -13,7 +13,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
-import { StepGuideCard } from "@/components/ui";
+import { StepGuideCard, StudentSelector } from "@/components/ui";
 
 const WEEKDAY_HEADERS = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
 
@@ -196,19 +196,20 @@ export default function CoachCalendarPage() {
             <Calendar className="h-3.5 w-3.5" />
             Agenda
           </Link>
-          <select
-            aria-label="Filtrar por alumno"
+          <StudentSelector
             value={selectedStudentId}
-            onChange={(e) => setSelectedStudentId(e.target.value)}
-            className="h-9 rounded-xl border border-white/10 bg-[#0e0f12] px-3 text-xs font-medium text-white outline-none focus:border-emerald-500/60"
-          >
-            <option value="all">Todos los alumnos</option>
-            {activeStudents.map((s) => (
-              <option key={s.id} value={s.student_id || ""}>
-                {s.invited_name}
-              </option>
-            ))}
-          </select>
+            onChange={setSelectedStudentId}
+            allowAll
+            allLabel="Todos los alumnos"
+            compact
+            className="min-w-[160px] flex-1 sm:w-52 sm:flex-none"
+            options={activeStudents.map((s) => ({
+              value: s.student_id || "",
+              label: s.invited_name,
+              subtitle: s.subscription_plan_name,
+              avatarUrl: s.avatar_url,
+            }))}
+          />
 
           <div className="flex rounded-xl border border-white/[0.08] bg-[#060607] p-1 text-xs font-bold">
             <button
