@@ -25,6 +25,7 @@ import {
   X,
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
+import { getLocalIsoDate } from "@/lib/date-utils";
 import {
   AVAILABLE_DAYS_OPTIONS,
   computeBmi,
@@ -354,7 +355,7 @@ export function InviteStudentModal({ open, onClose }: InviteStudentModalProps) {
     const initialMeasurements: InitialMeasurementsInput | null =
       weightNum && weightNum > 0
         ? {
-            assessment_date: new Date().toISOString().split("T")[0],
+            assessment_date: getLocalIsoDate(),
             weight_kg: weightNum,
             height_cm: num(meas.height_cm),
             body_fat_percentage: num(meas.body_fat_percentage),
@@ -418,7 +419,7 @@ export function InviteStudentModal({ open, onClose }: InviteStudentModalProps) {
               coach_id: coachProfile.id,
               assessment_date:
                 initialMeasurements.assessment_date ||
-                new Date().toISOString().split("T")[0],
+                getLocalIsoDate(),
               weight_kg: initialMeasurements.weight_kg,
               height_cm: initialMeasurements.height_cm,
               body_fat_percentage: initialMeasurements.body_fat_percentage,
@@ -784,12 +785,13 @@ export function InviteStudentModal({ open, onClose }: InviteStudentModalProps) {
                     <div className="relative">
                       <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
                       <input
-                        type="email"
+                        type={selectedRegisteredStudent ? "text" : "email"}
                         required
+                        readOnly={Boolean(selectedRegisteredStudent)}
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder="alumno@correo.com"
-                        className="w-full rounded-xl border border-white/15 bg-[#060607] py-2.5 pl-9 pr-3 text-sm text-white outline-none transition focus:border-[#00FF90]/60"
+                        className="w-full rounded-xl border border-white/15 bg-[#060607] py-2.5 pl-9 pr-3 text-sm text-white outline-none transition focus:border-[#00FF90]/60 read-only:opacity-80"
                       />
                     </div>
                   </div>

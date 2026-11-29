@@ -19,6 +19,7 @@ import {
   Utensils,
 } from "lucide-react";
 import { getDaysRemaining, useApp } from "@/context/AppContext";
+import { getLocalIsoDate } from "@/lib/date-utils";
 import { DynamicBannerHeader } from "@/components/DynamicBannerHeader";
 import { PendingCoachInvitesBanner } from "@/components/PendingCoachInvitesBanner";
 
@@ -81,7 +82,9 @@ export default function StudentDailyHomePage() {
   const [quickWeight, setQuickWeight] = useState("");
   const [showWeightForm, setShowWeightForm] = useState(false);
 
-  const relation = students.find((s) => s.student_id === studentProfile.id);
+  const relation = students.find(
+    (s) => s.student_id === studentProfile.id && s.invite_status === "active"
+  );
   const daysLeft = getDaysRemaining(
     relation?.expires_at || relation?.next_billing_date
   );
@@ -100,7 +103,7 @@ export default function StudentDailyHomePage() {
     );
   }, [activeWorkout, todayWeekday]);
 
-  const todayIso = new Date().toISOString().split("T")[0];
+  const todayIso = getLocalIsoDate();
   const workoutCompletedCount = todayDay
     ? todayDay.exercises.filter((e) => completedExercises[e.id]).length
     : 0;
@@ -163,6 +166,7 @@ export default function StudentDailyHomePage() {
       student_id: studentProfile.id,
       workout_day_id: todayDay.id,
       workout_day_title: todayDay.title,
+      completed_date: todayIso,
       exercises_completed: Math.max(workoutCompletedCount, 1),
       total_exercises: workoutTotal,
     });
@@ -486,11 +490,26 @@ export default function StudentDailyHomePage() {
             </button>
           </>
         ) : (
-          <div className="py-8 text-center text-xs text-zinc-500">
-            Tu Coach aún no asigna tu rutina activa.{" "}
-            <Link href="/student/coaches" className="font-medium text-white underline">
-              Buscar Coach
-            </Link>
+          <div className="space-y-3 py-8 text-center text-xs text-zinc-400">
+            <p>
+              {relation
+                ? "Tu Coach aún no asigna tu rutina activa."
+                : "Estás entrenando en modo independiente sin rutina activa."}
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-2.5">
+              <Link
+                href="/student/workouts"
+                className="inline-flex h-9 items-center rounded-xl bg-[#00FF90] px-3.5 text-xs font-extrabold text-zinc-950 transition hover:bg-[#48b73d]"
+              >
+                Armar mi plan visual
+              </Link>
+              <Link
+                href="/student/coaches"
+                className="inline-flex h-9 items-center rounded-xl border border-white/15 bg-white/[0.04] px-3.5 text-xs font-semibold text-white transition hover:border-white/30"
+              >
+                Buscar Coach
+              </Link>
+            </div>
           </div>
         )}
       </section>

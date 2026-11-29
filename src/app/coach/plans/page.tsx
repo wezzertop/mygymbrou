@@ -304,6 +304,13 @@ function CoachPlansContent() {
       }
 
       if (changeQuote.mode === "downgrade") {
+        if (!res.ok) {
+          notify(
+            data.error ||
+              "No se pudo programar el cambio de plan. Intenta nuevamente."
+          );
+          return;
+        }
         updateCoachProfile({
           scheduled_downgrade_plan_tier: changeQuote.toPlan.id,
           saas_period_end: changeQuote.effectiveAtIso,
@@ -599,19 +606,22 @@ function CoachPlansContent() {
               <p className="text-xs text-zinc-400">
                 Todos los planes incluyen alumnos ilimitados. Actualiza cuando quieras desbloquear plantillas ilimitadas, 0% anuncios, reportes PDF con tu marca o equipo multi-coach.
               </p>
-              <div className="pt-2">
-                <button
-                  type="button"
-                  disabled={openingPortal}
-                  onClick={handleOpenStripePortal}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.04] px-3.5 text-xs font-semibold text-zinc-200 transition hover:border-emerald-500/40 hover:text-white disabled:opacity-50"
-                >
-                  <CreditCard className="h-3.5 w-3.5 text-emerald-400" />
-                  {openingPortal
-                    ? "Abriendo portal..."
-                    : "Administrar facturación y tarjeta"}
-                </button>
-              </div>
+              {(currentSaasPlan.id !== "free" ||
+                Boolean(coachProfile.stripe_customer_id)) && (
+                <div className="pt-2">
+                  <button
+                    type="button"
+                    disabled={openingPortal}
+                    onClick={handleOpenStripePortal}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.04] px-3.5 text-xs font-semibold text-zinc-200 transition hover:border-emerald-500/40 hover:text-white disabled:opacity-50"
+                  >
+                    <CreditCard className="h-3.5 w-3.5 text-emerald-400" />
+                    {openingPortal
+                      ? "Abriendo portal..."
+                      : "Administrar facturación y tarjeta"}
+                  </button>
+                </div>
+              )}
             </div>
           </div>
 

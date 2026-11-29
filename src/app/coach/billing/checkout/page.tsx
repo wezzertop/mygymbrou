@@ -36,14 +36,10 @@ function SpeiCheckoutContent() {
   const { coachProfile, authUserId, isDemoMode } = useApp();
 
   const initialPlanParam = searchParams.get("plan") as SaasPlanTier | null;
-  const initialPlan: "base" | "pro" | "studio" =
-    initialPlanParam === "base" ||
-    initialPlanParam === "pro" ||
-    initialPlanParam === "studio"
-      ? initialPlanParam
-      : "pro";
+  const initialPlan: "pro" | "studio" =
+    initialPlanParam === "studio" ? "studio" : "pro";
 
-  const [selectedTier, setSelectedTier] = useState<"base" | "pro" | "studio">(
+  const [selectedTier, setSelectedTier] = useState<"pro" | "studio">(
     initialPlan
   );
   const [coachName, setCoachName] = useState(
@@ -242,7 +238,7 @@ function SpeiCheckoutContent() {
                       key={p.id}
                       type="button"
                       onClick={() =>
-                        setSelectedTier(p.id as "base" | "pro" | "studio")
+                        setSelectedTier(p.id as "pro" | "studio")
                       }
                       className={`flex w-full items-center justify-between rounded-xl border p-3 text-left transition ${
                         active

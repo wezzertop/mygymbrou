@@ -1,6 +1,7 @@
 "use client";
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { getLocalIsoDate } from "@/lib/date-utils";
 import {
   AdPlacement,
   AppNotification,
@@ -661,6 +662,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       suspended_until: profileRes.data?.suspended_until || undefined,
       saas_plan_tier: saasTier,
       saas_student_limit: null,
+      username: profileRes.data?.username || undefined,
+      student_mode: profileRes.data?.student_mode || undefined,
+      studio_name: profileRes.data?.studio_name || undefined,
+      studio_logo_url: profileRes.data?.studio_logo_url || undefined,
+      studio_primary_color: profileRes.data?.studio_primary_color || undefined,
+      referral_code: profileRes.data?.referral_code || undefined,
+      referred_by_code: profileRes.data?.referred_by_code || undefined,
       terms_accepted_at:
         profileRes.data?.terms_accepted_at ||
         (user.user_metadata?.terms_accepted_at as string) ||
@@ -1744,6 +1752,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       ...prev,
       exerciseLibrary: [created, ...prev.exerciseLibrary],
     }));
+    if (typeof window !== "undefined") {
+      try {
+        const key = "migymbrou_custom_exercises_v1";
+        const existingRaw = window.localStorage.getItem(key);
+        const existing: ExerciseLibraryItem[] = existingRaw
+          ? JSON.parse(existingRaw)
+          : [];
+        window.localStorage.setItem(
+          key,
+          JSON.stringify([created, ...existing.filter((e) => e.id !== created.id)].slice(0, 80))
+        );
+      } catch {
+        // Ignore storage quota errors
+      }
+    }
     return created;
   };
 
@@ -1772,7 +1795,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const caps = getPlanCapabilities(state.coachProfile.saas_plan_tier);
       if (caps.maxAssessmentsPerStudentPerMonth !== null) {
         const monthKey = (
-          assessment.assessment_date || new Date().toISOString().slice(0, 10)
+          assessment.assessment_date || getLocalIsoDate()
         ).slice(0, 7);
         const existingThisMonthList = state.assessments.filter(
           (a) =>
@@ -1869,7 +1892,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       workouts: [
         created,
         ...prev.workouts.map((w) =>
-          plan.student_id && w.student_id === plan.student_id
+          plan.student_id &&
+          w.student_id === plan.student_id &&
+          w.coach_id === coachId
             ? { ...w, is_active: false }
             : w
         ),
@@ -1967,7 +1992,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       workouts: [
         cloned,
         ...prev.workouts.map((w) =>
-          w.student_id === studentId ? { ...w, is_active: false } : w
+          w.student_id === studentId && w.coach_id === coachId
+            ? { ...w, is_active: false }
+            : w
         ),
       ],
     }));
@@ -2030,8 +2057,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   };
 
   const logWorkoutCompleted: AppContextValue["logWorkoutCompleted"] = (input) => {
-    const today =
-      input.completed_date || new Date().toISOString().split("T")[0];
+    const today = input.completed_date || getLocalIsoDate();
     const logStatus =
       input.exercises_completed >= input.total_exercises
         ? "completed"
@@ -2070,16 +2096,33 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const supabase = createClient();
       supabase
         .from("workout_logs")
-        .insert({
-          student_id: input.student_id,
-          workout_day_id: input.workout_day_id,
-          completed_date: today,
-          status: logStatus,
-          completed_sets: input.exercises_completed,
-          notes: input.workout_day_title,
-        })
-        .then(({ error }) => {
-          if (error) console.error("[logWorkoutCompleted] error:", error.message);
+        .select("id")
+        .eq("student_id", input.student_id)
+        .eq("workout_day_id", input.workout_day_id)
+        .eq("completed_date", today)
+        .maybeSingle()
+        .then(async ({ data: existing }) => {
+          if (existing?.id) {
+            const { error } = await supabase
+              .from("workout_logs")
+              .update({
+                status: logStatus,
+                completed_sets: input.exercises_completed,
+                notes: input.workout_day_title,
+              })
+              .eq("id", existing.id);
+            if (error) console.error("[logWorkoutCompleted update] error:", error.message);
+          } else {
+            const { error } = await supabase.from("workout_logs").insert({
+              student_id: input.student_id,
+              workout_day_id: input.workout_day_id,
+              completed_date: today,
+              status: logStatus,
+              completed_sets: input.exercises_completed,
+              notes: input.workout_day_title,
+            });
+            if (error) console.error("[logWorkoutCompleted insert] error:", error.message);
+          }
         });
     }
 
@@ -2100,7 +2143,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       nutritionPlans: [
         created,
         ...prev.nutritionPlans.map((n) =>
-          plan.student_id && n.student_id === plan.student_id
+          plan.student_id &&
+          n.student_id === plan.student_id &&
+          n.coach_id === coachId
             ? { ...n, is_active: false }
             : n
         ),
@@ -2175,7 +2220,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       nutritionPlans: [
         cloned,
         ...prev.nutritionPlans.map((n) =>
-          n.student_id === studentId ? { ...n, is_active: false } : n
+          n.student_id === studentId && n.coach_id === coachId
+            ? { ...n, is_active: false }
+            : n
         ),
       ],
     }));
@@ -3142,7 +3189,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         .from("user_status_views")
         .upsert(
           { status_id: statusId, viewer_id: authUserId },
-          { onConflict: "status_id,viewer_id" }
+          { onConflict: "status_id,viewer_id", ignoreDuplicates: true }
         )
         .then(({ error }) => {
           if (error) console.error("[statusView] error:", error.message);
@@ -3165,21 +3212,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const targetUid =
       authUserId ||
       (role === "coach" ? state.coachProfile.id : state.studentProfile.id);
-    saveLocalLegalAcceptance(targetUid);
-
-    setState((prev) => ({
-      ...prev,
-      coachProfile:
-        role === "coach"
-          ? { ...prev.coachProfile, ...legalPatch }
-          : prev.coachProfile,
-      studentProfile:
-        role === "student"
-          ? { ...prev.studentProfile, ...legalPatch }
-          : prev.studentProfile,
-    }));
 
     if (isDemoMode || !authUserId) {
+      saveLocalLegalAcceptance(targetUid);
+      setState((prev) => ({
+        ...prev,
+        coachProfile:
+          role === "coach"
+            ? { ...prev.coachProfile, ...legalPatch }
+            : prev.coachProfile,
+        studentProfile:
+          role === "student"
+            ? { ...prev.studentProfile, ...legalPatch }
+            : prev.studentProfile,
+      }));
       return true;
     }
 
@@ -3193,9 +3239,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           acceptance_context: context,
         }),
       });
-      return res.ok;
-    } catch {
+      if (!res.ok) return false;
+      saveLocalLegalAcceptance(targetUid);
+      setState((prev) => ({
+        ...prev,
+        coachProfile:
+          role === "coach"
+            ? { ...prev.coachProfile, ...legalPatch }
+            : prev.coachProfile,
+        studentProfile:
+          role === "student"
+            ? { ...prev.studentProfile, ...legalPatch }
+            : prev.studentProfile,
+      }));
       return true;
+    } catch {
+      return false;
     }
   };
 

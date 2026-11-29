@@ -55,10 +55,12 @@ function resolvePublicAppUrl(request: Request): string {
   return PROD_FALLBACK_URL;
 }
 
+import { getTimeZoneIsoDate } from "@/lib/date-utils";
+
 function addDays(isoDate: string, days: number): string {
   const d = new Date(`${isoDate}T12:00:00`);
   d.setDate(d.getDate() + days);
-  return d.toISOString().split("T")[0];
+  return getTimeZoneIsoDate(d, "UTC");
 }
 
 interface InviteClinicalRecordBody {
@@ -106,7 +108,12 @@ export async function POST(request: Request) {
     const adminClient = createAdminSupabaseClient();
 
     // Si el Coach buscó por @username o studentId, resolver el perfil registrado en BD
-    if (adminClient && (!cleanEmail || !cleanName) && (cleanUsername || requestedStudentId)) {
+    if (
+      adminClient &&
+      (requestedStudentId ||
+        ((!cleanEmail || cleanEmail.includes("***") || !cleanName) &&
+          cleanUsername))
+    ) {
       let lookupProfile: { id: string; email: string | null; full_name: string | null } | null = null;
       if (requestedStudentId) {
         const { data } = await adminClient
@@ -125,13 +132,13 @@ export async function POST(request: Request) {
       }
 
       if (lookupProfile) {
-        if (!cleanEmail && lookupProfile.email) {
+        if (lookupProfile.email) {
           cleanEmail = lookupProfile.email.toLowerCase();
         }
         if (!cleanName && lookupProfile.full_name) {
           cleanName = lookupProfile.full_name.trim();
         }
-      } else if (!cleanEmail) {
+      } else if (!cleanEmail || cleanEmail.includes("***")) {
         return NextResponse.json(
           { error: `No encontramos ningún alumno registrado con el usuario @${cleanUsername}.` },
           { status: 404 }
@@ -246,7 +253,7 @@ export async function POST(request: Request) {
       }
     }
 
-    const today = new Date().toISOString().split("T")[0];
+    const today = getTimeZoneIsoDate();
     const expires = addDays(today, durationDays);
 
     // 4. Detectar si el correo YA pertenece a una cuenta registrada en MiGymBrou

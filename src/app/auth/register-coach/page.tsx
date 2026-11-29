@@ -24,6 +24,10 @@ import {
 } from "@/lib/saas-plans";
 import { GymCatalogSelector } from "@/components/GymCatalogSelector";
 import { CoachSpecialtySelector } from "@/components/CoachSpecialtySelector";
+import {
+  CURRENT_PRIVACY_VERSION,
+  CURRENT_TERMS_VERSION,
+} from "@/lib/legal";
 
 function RegisterCoachContent() {
   const router = useRouter();
@@ -147,7 +151,7 @@ function RegisterCoachContent() {
 
       if (isSupabaseConfigured()) {
         const supabase = createClient();
-        const { error: signUpError } = await supabase.auth.signUp({
+        const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
           email,
           password,
           options: {
@@ -164,7 +168,9 @@ function RegisterCoachContent() {
               requested_plan_tier: selectedPlan.id,
               referred_by_code: validatedCode?.code || undefined,
               terms_accepted_at: termsTimestamp,
-              terms_version: "2026.2",
+              terms_version: CURRENT_TERMS_VERSION,
+              privacy_accepted_at: termsTimestamp,
+              privacy_version: CURRENT_PRIVACY_VERSION,
             },
           },
         });
@@ -172,6 +178,14 @@ function RegisterCoachContent() {
           setError(signUpError.message);
           setLoading(false);
           return;
+        }
+        // Registrar aceptación legal auditable si ya existe sesión activa
+        if (signUpData?.session) {
+          fetch("/api/legal/accept", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ acceptance_context: "register_coach" }),
+          }).catch(() => {});
         }
       } else {
         updateCoachProfile({
@@ -182,6 +196,9 @@ function RegisterCoachContent() {
           saas_plan_tier: "free",
           saas_student_limit: null,
           terms_accepted_at: termsTimestamp,
+          terms_version: CURRENT_TERMS_VERSION,
+          privacy_accepted_at: termsTimestamp,
+          privacy_version: CURRENT_PRIVACY_VERSION,
         });
       }
 
@@ -196,13 +213,6 @@ function RegisterCoachContent() {
           }),
         }).catch(() => {});
       }
-
-      // Registrar aceptación legal auditable si ya existe sesión activa
-      fetch("/api/legal/accept", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ acceptance_context: "register_coach" }),
-      }).catch(() => {});
 
       if (validatedCode) {
         await fetch("/api/referrals", {

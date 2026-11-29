@@ -255,11 +255,14 @@ export function StatusModalHost({
         .filter((s) => s.invite_status === "active" && s.student_id)
         .forEach((s) => activeCoachingIds.add(s.student_id!));
     } else {
-      const rel = students.find(
-        (s) => s.student_id === currentUserId && s.invite_status === "active"
-      );
-      if (rel?.coach_id) activeCoachingIds.add(rel.coach_id);
-      if (coachProfile.id) activeCoachingIds.add(coachProfile.id);
+      students
+        .filter(
+          (s) => s.student_id === currentUserId && s.invite_status === "active"
+        )
+        .forEach((rel) => {
+          if (rel.coach_id) activeCoachingIds.add(rel.coach_id);
+        });
+      if (isDemoMode && coachProfile.id) activeCoachingIds.add(coachProfile.id);
     }
 
     return statuses

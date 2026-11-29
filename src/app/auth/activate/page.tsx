@@ -474,8 +474,17 @@ function ActivateAccountContent() {
                   <select
                     value={fitnessGoal}
                     onChange={(e) => setFitnessGoal(e.target.value)}
-                    className="min-h-[44px] w-full rounded-xl border border-white/15 bg-[#060607] px-3 py-2.5 text-base text-white outline-none focus:border-emerald-500 sm:text-sm"
+                    className="min-h-[44px] w-full rounded-xl border border-white/15 bg-[#060607] px-3.5 py-2.5 text-base text-white outline-none focus:border-emerald-500 sm:text-sm"
                   >
+                    {![
+                      "Recomposición corporal",
+                      "Pérdida de grasa",
+                      "Hipertrofia",
+                      "Fuerza",
+                    ].includes(fitnessGoal) &&
+                      fitnessGoal && (
+                        <option value={fitnessGoal}>{fitnessGoal}</option>
+                      )}
                     <option value="Recomposición corporal">Recomposición</option>
                     <option value="Pérdida de grasa">Pérdida de grasa</option>
                     <option value="Hipertrofia">Ganar músculo</option>

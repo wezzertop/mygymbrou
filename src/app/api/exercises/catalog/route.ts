@@ -1,26 +1,9 @@
 import { NextResponse } from "next/server";
-import { ExerciseLibraryItem, MuscleGroup } from "@/types/database";
+import { MuscleGroup } from "@/types/database";
 import {
-  FREE_EXERCISE_DB_JSON_URL,
-  FreeExerciseDbItem,
   filterAndRankExercises,
-  normalizeFreeExerciseDbItem,
+  loadLiveExerciseCatalog,
 } from "@/lib/live-exercise-catalog";
-
-async function fetchFreeExerciseDb(): Promise<ExerciseLibraryItem[]> {
-  const res = await fetch(FREE_EXERCISE_DB_JSON_URL, {
-    next: { revalidate: 86400 },
-    headers: { Accept: "application/json" },
-  });
-  if (!res.ok) return [];
-  const list: FreeExerciseDbItem[] = await res.json();
-  const exercises: ExerciseLibraryItem[] = [];
-  for (const item of list) {
-    const normalized = normalizeFreeExerciseDbItem(item);
-    if (normalized) exercises.push(normalized);
-  }
-  return exercises;
-}
 
 export async function GET(request: Request) {
   try {
@@ -30,7 +13,7 @@ export async function GET(request: Request) {
     const limitParam = Number(searchParams.get("limit") || "0");
     const offsetParam = Math.max(0, Number(searchParams.get("offset") || "0"));
 
-    const allExercises = await fetchFreeExerciseDb();
+    const allExercises = await loadLiveExerciseCatalog();
     const exercises = filterAndRankExercises(allExercises, q, group);
 
     const total = exercises.length;

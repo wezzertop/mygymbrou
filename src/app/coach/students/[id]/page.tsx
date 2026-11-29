@@ -46,8 +46,9 @@ import {
 } from "@/lib/pdf-export";
 import { StudentClinicalRecordTab } from "@/components/StudentClinicalRecordTab";
 import { Button, IconButton, ResponsiveModal, UI_INPUT, buttonClasses } from "@/components/ui";
+import { getLocalIsoDate } from "@/lib/date-utils";
 
-type TabKey = "clinical" | "assessment" | "workout" | "diet" | "subscription";
+type TabKey = "clinical" | "assessment" | "workout" | "diet" | "appointments" | "subscription";
 
 function DeltaBadge({
   current,
@@ -55,12 +56,12 @@ function DeltaBadge({
   unit,
   lowerIsBetter = false,
 }: {
-  current?: number;
-  previous?: number;
+  current?: number | null;
+  previous?: number | null;
   unit: string;
   lowerIsBetter?: boolean;
 }) {
-  if (current === undefined || previous === undefined) return null;
+  if (current == null || previous == null) return null;
   const diff = Number((current - previous).toFixed(1));
   if (diff === 0)
     return <span className="text-[11px] text-zinc-400">Sin cambio</span>;
@@ -265,7 +266,7 @@ export default function Student360Page() {
 
   // Assessment form state
   const [form, setForm] = useState({
-    assessment_date: new Date().toISOString().split("T")[0],
+    assessment_date: getLocalIsoDate(),
     weight_kg: latest?.weight_kg?.toString() || "62.0",
     height_cm: latest?.height_cm?.toString() || "165",
     body_fat_percentage: latest?.body_fat_percentage?.toString() || "",
@@ -322,7 +323,7 @@ export default function Student360Page() {
   const handleSaveAssessment = (e: React.FormEvent) => {
     e.preventDefault();
     const caps = getPlanCapabilities(coachProfile.saas_plan_tier);
-    const currentMonthKey = (form.assessment_date || new Date().toISOString().slice(0, 10)).slice(0, 7);
+    const currentMonthKey = (form.assessment_date || getLocalIsoDate()).slice(0, 7);
     const assessmentsThisMonth = studentAssessments.filter(
       (a) => a.assessment_date.slice(0, 7) === currentMonthKey
     ).length;
@@ -337,7 +338,7 @@ export default function Student360Page() {
       return;
     }
     addAssessment({
-      student_id: studentId,
+      student_id: resolvedStudentId,
       coach_id: coachProfile.id,
       assessment_date: form.assessment_date,
       weight_kg: Number(form.weight_kg) || 60,
@@ -778,14 +779,15 @@ export default function Student360Page() {
         </div>
       )}
 
-      {/* 360° Unified 5-Column Segmented Control — 100% Visible on Mobile */}
-      <div className="grid grid-cols-5 gap-1 rounded-2xl border border-white/[0.08] bg-[#0b0c0e] p-1">
+      {/* 360° Unified Segmented Control — Responsive on Mobile & Desktop */}
+      <div className="grid grid-cols-3 gap-1 rounded-2xl border border-white/[0.08] bg-[#0b0c0e] p-1 sm:grid-cols-6">
         {(
           [
             { key: "assessment", label: "Medidas", icon: Activity },
             { key: "clinical", label: "Ficha", icon: ClipboardList },
             { key: "workout", label: "Rutina", icon: Dumbbell },
             { key: "diet", label: "Dieta", icon: Utensils },
+            { key: "appointments", label: "Citas", icon: Calendar },
             { key: "subscription", label: "Plan", icon: CreditCard },
           ] as const
         ).map((tab) => {
@@ -921,14 +923,17 @@ export default function Student360Page() {
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                   {(
                     [
+                      ["height_cm", "Estatura (cm)"],
                       ["abdomen_cm", "Abdomen (cm)"],
                       ["waist_cm", "Cintura (cm)"],
+                      ["hip_cm", "Cadera / Glúteo (cm)"],
                       ["chest_cm", "Pecho (cm)"],
                       ["back_width_cm", "Espalda (cm)"],
                       ["bicep_left_cm", "Bíceps Izq (cm)"],
                       ["bicep_right_cm", "Bíceps Der (cm)"],
                       ["thigh_left_cm", "Pierna Izq (cm)"],
                       ["thigh_right_cm", "Pierna Der (cm)"],
+                      ["calf_cm", "Pantorrilla (cm)"],
                     ] as const
                   ).map(([key, label]) => (
                     <div key={key}>
@@ -1186,7 +1191,7 @@ export default function Student360Page() {
                   <button
                     type="button"
                     onClick={() => {
-                      assignWorkoutToStudent(tpl.id, studentId);
+                      assignWorkoutToStudent(tpl.id, resolvedStudentId);
                       showToast("Rutina asignada y alumno notificado.");
                     }}
                     className="rounded-lg bg-white text-zinc-950 px-3 py-1.5 text-xs font-bold text-zinc-950 hover:bg-zinc-200"
@@ -1301,7 +1306,7 @@ export default function Student360Page() {
                   <button
                     type="button"
                     onClick={() => {
-                      assignNutritionToStudent(tpl.id, studentId);
+                      assignNutritionToStudent(tpl.id, resolvedStudentId);
                       showToast("Plan nutricional asignado al alumno.");
                     }}
                     className="rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-bold text-zinc-950"
@@ -1315,7 +1320,74 @@ export default function Student360Page() {
         </div>
       )}
 
-      {/* TAB 4: SUSCRIPCIÓN — Clean Summary Card + Full-Screen Modal */}
+      {/* TAB 4: CITAS DEL ALUMNO */}
+      {activeTab === "appointments" && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/[0.08] bg-[#0e0f12] p-5">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">
+                Agenda del Expediente
+              </p>
+              <h2 className="mt-1 text-lg font-bold text-white">
+                Citas con {student.invited_name} ({studentAppointments.length})
+              </h2>
+            </div>
+            <Link
+              href={`/coach/agenda?new=true&student=${resolvedStudentId}`}
+              className={buttonClasses({ variant: "primary", size: "sm" })}
+            >
+              <Calendar className="h-3.5 w-3.5" />
+              Agendar cita
+            </Link>
+          </div>
+
+          {studentAppointments.length === 0 ? (
+            <div className="rounded-xl border border-white/[0.08] bg-[#0e0f12] p-6 text-center text-sm text-zinc-400">
+              Aún no hay citas registradas con este alumno.
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {studentAppointments.map((apt) => (
+                <div
+                  key={apt.id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#0e0f12] p-4"
+                >
+                  <div>
+                    <p className="text-sm font-bold text-white">{apt.title}</p>
+                    <p className="mt-0.5 text-xs text-zinc-400">
+                      {new Date(apt.scheduled_at).toLocaleString("es-MX", {
+                        dateStyle: "medium",
+                        timeStyle: "short",
+                      })}
+                      {apt.location_or_link ? ` · ${apt.location_or_link}` : ""}
+                    </p>
+                    {apt.notes && (
+                      <p className="mt-1 text-xs text-zinc-500">{apt.notes}</p>
+                    )}
+                  </div>
+                  <span
+                    className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                      apt.status === "scheduled"
+                        ? "border border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                        : apt.status === "completed"
+                          ? "border border-cyan-500/30 bg-cyan-500/10 text-cyan-300"
+                          : "border border-rose-500/30 bg-rose-500/10 text-rose-300"
+                    }`}
+                  >
+                    {apt.status === "scheduled"
+                      ? "Programada"
+                      : apt.status === "completed"
+                        ? "Completada"
+                        : "Cancelada"}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* TAB 5: SUSCRIPCIÓN — Clean Summary Card + Full-Screen Modal */}
       {activeTab === "subscription" && (
         <div className="space-y-4">
           <div className="rounded-2xl border border-white/[0.08] bg-[#0e0f12] p-5">

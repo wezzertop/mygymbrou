@@ -158,7 +158,7 @@ async function fetchImageAsDataUrl(url: string): Promise<string> {
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const blob = await res.blob();
-      if (!blob.type.startsWith("image/") && blob.size === 0) {
+      if (!blob.type.startsWith("image/") || blob.size === 0) {
         throw new Error("Empty or non-image blob");
       }
       return await blobToDataUrl(blob);

@@ -2,6 +2,11 @@ import { NextResponse } from "next/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/server";
 import { needsPasswordSetup } from "@/lib/auth-helpers";
 import { getPlanCapabilities } from "@/lib/saas-plans";
+import { getTimeZoneIsoDate } from "@/lib/date-utils";
+import {
+  CURRENT_PRIVACY_VERSION,
+  CURRENT_TERMS_VERSION,
+} from "@/lib/legal";
 import type { InitialMeasurementsInput } from "@/types/database";
 
 async function materializeInitialMeasurementIfNeeded(
@@ -36,7 +41,7 @@ async function materializeInitialMeasurementIfNeeded(
   }
 
   const assessmentDate =
-    m.assessment_date || new Date().toISOString().split("T")[0];
+    m.assessment_date || getTimeZoneIsoDate();
   const monthPrefix = assessmentDate.slice(0, 7);
 
   const [{ data: coachProfile }, { data: existingMonthAssessments }] =
@@ -227,6 +232,9 @@ export async function POST(request: Request) {
             fitness_goal: fitnessGoal,
             password_set: true,
             terms_accepted_at: nowIso,
+            terms_version: CURRENT_TERMS_VERSION,
+            privacy_accepted_at: nowIso,
+            privacy_version: CURRENT_PRIVACY_VERSION,
           },
         });
 
@@ -253,6 +261,9 @@ export async function POST(request: Request) {
             invite_token: token,
             password_set: true,
             terms_accepted_at: nowIso,
+            terms_version: CURRENT_TERMS_VERSION,
+            privacy_accepted_at: nowIso,
+            privacy_version: CURRENT_PRIVACY_VERSION,
           },
         });
 
@@ -272,8 +283,8 @@ export async function POST(request: Request) {
     const resolvedGoalText =
       initialGoals.length > 0 ? initialGoals.join(" · ") : fitnessGoal;
 
-    // 3. Actualizar perfil público y sincronizar objetivos
-    await adminClient.from("profiles").upsert(
+    // 3. Actualizar perfil público y sincronizar objetivos + aceptación legal 2026-11-v2
+    const { error: profUpsertErr } = await adminClient.from("profiles").upsert(
       {
         id: targetUserId,
         role: "student",
@@ -282,10 +293,48 @@ export async function POST(request: Request) {
         gender,
         fitness_goal: resolvedGoalText,
         terms_accepted_at: nowIso,
+        terms_version: CURRENT_TERMS_VERSION,
+        privacy_accepted_at: nowIso,
+        privacy_version: CURRENT_PRIVACY_VERSION,
         updated_at: nowIso,
       },
       { onConflict: "id" }
     );
+    if (profUpsertErr) {
+      // Fallback si las columnas versionadas aún no existen en BD
+      await adminClient.from("profiles").upsert(
+        {
+          id: targetUserId,
+          role: "student",
+          email: invitedEmail,
+          full_name: resolvedName,
+          gender,
+          fitness_goal: resolvedGoalText,
+          terms_accepted_at: nowIso,
+          updated_at: nowIso,
+        },
+        { onConflict: "id" }
+      );
+    }
+
+    // Registro trazable en legal_acceptances
+    const ipAddress =
+      request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+      request.headers.get("x-real-ip")?.trim() ||
+      null;
+    const userAgent = request.headers.get("user-agent")?.slice(0, 500) || null;
+    await adminClient
+      .from("legal_acceptances")
+      .insert({
+        user_id: targetUserId,
+        terms_version: CURRENT_TERMS_VERSION,
+        privacy_version: CURRENT_PRIVACY_VERSION,
+        accepted_at: nowIso,
+        ip_address: ipAddress,
+        user_agent: userAgent,
+        context: "invite_activation",
+      })
+      .then(() => undefined, () => undefined);
 
     if (resolvedGoalText) {
       await adminClient.from("student_goals").upsert(
@@ -321,12 +370,30 @@ export async function POST(request: Request) {
       targetUserId
     );
 
-    // 6. Marcar notificaciones de invitación como leídas y notificar al Coach
-    await adminClient
+    // 6. Marcar SOLO las notificaciones de invitación de este coach como leídas y notificar al Coach
+    const { data: inviteNotifs } = await adminClient
       .from("notifications")
-      .update({ is_read: true })
+      .select("id, metadata")
       .eq("user_id", targetUserId)
-      .eq("type", "coach_invite");
+      .eq("type", "coach_invite")
+      .eq("is_read", false);
+
+    const matchingNotifIds = (inviteNotifs || [])
+      .filter((n) => {
+        const meta = (n.metadata || {}) as Record<string, unknown>;
+        return (
+          meta.relation_id === relation.id ||
+          meta.coach_id === relation.coach_id
+        );
+      })
+      .map((n) => n.id);
+
+    if (matchingNotifIds.length > 0) {
+      await adminClient
+        .from("notifications")
+        .update({ is_read: true })
+        .in("id", matchingNotifIds);
+    }
 
     await adminClient.from("notifications").insert({
       user_id: relation.coach_id,

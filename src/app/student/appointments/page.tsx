@@ -123,7 +123,13 @@ export default function StudentAppointmentsPage() {
           >
             <div className="flex items-center justify-between gap-2">
               <p className="text-sm font-bold text-zinc-200">{apt.title}</p>
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold text-emerald-300">
+              <span
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                  apt.status === "completed"
+                    ? "bg-emerald-500/15 text-emerald-300"
+                    : "bg-rose-500/15 text-rose-300"
+                }`}
+              >
                 <CheckCircle2 className="h-3 w-3" />
                 {apt.status === "completed" ? "Completada" : "Cancelada"}
               </span>

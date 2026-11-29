@@ -15,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { getDaysRemaining, useApp } from "@/context/AppContext";
+import { getLocalIsoDate } from "@/lib/date-utils";
 import { ProgressCharts } from "@/components/ProgressCharts";
 import { NonIntrusiveAdBanner } from "@/components/NonIntrusiveAdBanner";
 import { Button, ResponsiveModal, UI_INPUT } from "@/components/ui";
@@ -30,7 +31,9 @@ export default function StudentProgressPage() {
     addAssessment,
   } = useApp();
 
-  const relation = students.find((s) => s.student_id === studentProfile.id);
+  const relation = students.find(
+    (s) => s.student_id === studentProfile.id && s.invite_status === "active"
+  );
   const activePlan = subscriptionPlans.find((p) => p.id === relation?.plan_id);
   const expiresAt = relation?.expires_at || relation?.next_billing_date;
   const daysLeft = getDaysRemaining(expiresAt);
@@ -73,7 +76,7 @@ export default function StudentProgressPage() {
       {
         student_id: studentProfile.id,
         coach_id: coachProfile.id,
-        assessment_date: new Date().toISOString().split("T")[0],
+        assessment_date: getLocalIsoDate(),
         weight_kg: Number(weightInput),
         height_cm: latest?.height_cm,
         body_fat_percentage: latest?.body_fat_percentage,
@@ -165,7 +168,7 @@ export default function StudentProgressPage() {
     : [];
 
   const allPhotos = myAssessments.flatMap((a) =>
-    a.progress_photos.map((p) => ({ ...p, date: a.assessment_date }))
+    (a.progress_photos || []).map((p) => ({ ...p, date: a.assessment_date }))
   );
 
   return (
@@ -270,16 +273,16 @@ export default function StudentProgressPage() {
             {myGoal?.primary_goal || studentProfile.fitness_goal}
             {myGoal?.target_weight_kg ? ` · Meta: ${myGoal.target_weight_kg} kg` : ""}
           </p>
-          {myGoal && myGoal.priority_zones.length > 0 && (
+          {myGoal && (myGoal.priority_zones || []).length > 0 && (
             <p className="truncate text-[11px] text-zinc-400">
-              Foco: {myGoal.priority_zones.join(", ")} ({myGoal.days_per_week}d/sem)
+              Foco: {(myGoal.priority_zones || []).join(", ")} ({myGoal.days_per_week}d/sem)
             </p>
           )}
         </Link>
       </div>
 
       {/* Featured Coach Analysis Card */}
-      {latest && (
+      {latest && Boolean(latest.coach_analysis_notes?.trim()) && Boolean(relation) && (
         <section className="rounded-xl border border-white/[0.08] bg-[#0e0f12] p-5 shadow-xl shadow-cyan-950/20">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
@@ -328,7 +331,7 @@ export default function StudentProgressPage() {
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {metrics.map((m) => {
             const diff =
-              m.val !== undefined && m.base !== undefined
+              m.val != null && m.base != null
                 ? Number((m.val - m.base).toFixed(1))
                 : null;
             const improved =
@@ -347,7 +350,7 @@ export default function StudentProgressPage() {
                 <p className="mt-1 text-xl font-black text-white">
                   {m.val ?? "—"}{" "}
                   <span className="text-xs font-medium text-zinc-400">
-                    {m.val !== undefined ? m.unit : ""}
+                    {m.val != null ? m.unit : ""}
                   </span>
                 </p>
                 {diff !== null && diff !== 0 ? (

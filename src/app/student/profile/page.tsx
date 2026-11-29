@@ -162,8 +162,8 @@ export default function StudentProfilePage() {
     if (existingGoal.primary_goal) setPrimaryGoal(existingGoal.primary_goal);
     if (existingGoal.priority_zones?.length)
       setPriorityZones(existingGoal.priority_zones);
-    if (existingGoal.target_weight_kg !== undefined)
-      setTargetWeight(existingGoal.target_weight_kg.toString());
+    if (existingGoal.target_weight_kg != null)
+      setTargetWeight(String(existingGoal.target_weight_kg));
     if (existingGoal.days_per_week) setDaysPerWeek(existingGoal.days_per_week);
     if (existingGoal.limitations_or_injuries)
       setLimitations(existingGoal.limitations_or_injuries);
@@ -589,9 +589,12 @@ export default function StudentProfilePage() {
             <p className="mt-0.5 text-xs text-zinc-400">
               Términos aceptados el{" "}
               <span className="font-mono text-zinc-300">
-                {new Date(studentProfile.terms_accepted_at).toLocaleDateString(
-                  "es-MX"
-                )}
+                {studentProfile.terms_accepted_at &&
+                !Number.isNaN(new Date(studentProfile.terms_accepted_at).getTime())
+                  ? new Date(studentProfile.terms_accepted_at).toLocaleDateString(
+                      "es-MX"
+                    )
+                  : "Vigente"}
               </span>{" "}
               ·{" "}
               <Link href="/legal" className="text-emerald-400 hover:underline">

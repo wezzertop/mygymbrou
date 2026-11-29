@@ -383,7 +383,7 @@ export default function CoachDashboardPage() {
                   </div>
 
                   <div className="flex items-center justify-between gap-2 sm:justify-end">
-                    {st.invite_status === "pending" ? (
+                    {isPendingInvite(st.invite_status) ? (
                       <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-300">
                         Pendiente
                       </span>

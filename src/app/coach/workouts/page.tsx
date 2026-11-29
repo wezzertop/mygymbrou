@@ -168,8 +168,9 @@ export default function CoachWorkoutsPage() {
     activeStudents[0]?.student_id || ""
   );
 
-  // Catalog filter + Gender preview + Full Free Exercise DB catalog
+  // Catalog filter + Equipment filter + Gender preview + Full Free Exercise DB catalog
   const [groupFilter, setGroupFilter] = useState<"Todos" | MuscleGroup>("Todos");
+  const [equipmentFilter, setEquipmentFilter] = useState<string>("Todos");
   const [search, setSearch] = useState("");
   const [previewGender, setPreviewGender] = useState<Gender>("female");
   const [externalExercises, setExternalExercises] = useState<ExerciseLibraryItem[]>([]);
@@ -178,7 +179,7 @@ export default function CoachWorkoutsPage() {
 
   useEffect(() => {
     setVisibleCount(48);
-  }, [groupFilter, search]);
+  }, [groupFilter, equipmentFilter, search]);
 
   useEffect(() => {
     let active = true;
@@ -273,10 +274,22 @@ export default function CoachWorkoutsPage() {
       ? [...customCoachExercises, ...externalExercises]
       : exerciseLibrary;
 
+  const availableEquipments = Array.from(
+    new Set(
+      baseCatalog
+        .map((e) => (e.equipment || "").trim())
+        .filter((eq) => eq.length > 0)
+    )
+  ).sort((a, b) => a.localeCompare(b, "es"));
+
   const allFilteredCatalog = filterAndRankExercises(
     baseCatalog,
     search,
     groupFilter
+  ).filter((item) =>
+    equipmentFilter === "Todos"
+      ? true
+      : (item.equipment || "").toLowerCase() === equipmentFilter.toLowerCase()
   );
   const filteredCatalog = allFilteredCatalog.slice(0, visibleCount);
   const hasMoreCatalog = allFilteredCatalog.length > visibleCount;
@@ -405,9 +418,9 @@ export default function CoachWorkoutsPage() {
         subscription_status: "active" as const,
         subscription_plan_name: coachProfile.brand_name || "MiGymBrou",
         subscription_price: 0,
-        subscription_started_at: new Date().toISOString().slice(0, 10),
-        expires_at: new Date().toISOString().slice(0, 10),
-        next_billing_date: new Date().toISOString().slice(0, 10),
+        subscription_started_at: toLocalIsoDate(new Date()),
+        expires_at: toLocalIsoDate(new Date()),
+        next_billing_date: toLocalIsoDate(new Date()),
         created_at: new Date().toISOString(),
       };
     return {
@@ -1179,7 +1192,7 @@ export default function CoachWorkoutsPage() {
                 : "border border-white/10 bg-[#0e0f12] text-zinc-400 hover:text-white"
             }`}
           >
-            Catálogo ({filteredCatalog.length})
+            Catálogo ({allFilteredCatalog.length})
           </button>
           <button
             type="button"
@@ -1588,6 +1601,56 @@ export default function CoachWorkoutsPage() {
             ))}
           </div>
 
+          {/* Equipment Filter + Gender Preview Toggle */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <label
+                htmlFor="catalog-equipment-filter"
+                className="text-[11px] font-medium text-zinc-400"
+              >
+                Equipo:
+              </label>
+              <select
+                id="catalog-equipment-filter"
+                value={equipmentFilter}
+                onChange={(e) => setEquipmentFilter(e.target.value)}
+                className="h-8 rounded-lg border border-white/10 bg-[#0e0f12] px-2.5 text-xs text-zinc-200 outline-none focus:border-emerald-500/60"
+              >
+                <option value="Todos">Todos los equipos</option>
+                {availableEquipments.map((eq) => (
+                  <option key={eq} value={eq}>
+                    {eq}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="inline-flex items-center rounded-lg border border-white/10 bg-[#0e0f12] p-0.5 text-[11px]">
+              <button
+                type="button"
+                onClick={() => setPreviewGender("female")}
+                className={`rounded-md px-2.5 py-1 font-medium transition ${
+                  previewGender === "female"
+                    ? "bg-emerald-500/20 text-emerald-300"
+                    : "text-zinc-400 hover:text-white"
+                }`}
+              >
+                Mujer
+              </button>
+              <button
+                type="button"
+                onClick={() => setPreviewGender("male")}
+                className={`rounded-md px-2.5 py-1 font-medium transition ${
+                  previewGender === "male"
+                    ? "bg-emerald-500/20 text-emerald-300"
+                    : "text-zinc-400 hover:text-white"
+                }`}
+              >
+                Hombre
+              </button>
+            </div>
+          </div>
+
           {loadingCatalog ? (
             <div className="flex items-center gap-1.5 text-[11px] text-emerald-400">
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1885,7 +1948,20 @@ export default function CoachWorkoutsPage() {
 
           <div>
             <label className="mb-1.5 block text-xs font-medium text-zinc-300">
-              Equipo e instrucciones técnicas
+              Equipo requerido
+            </label>
+            <input
+              type="text"
+              value={customEquipment}
+              onChange={(e) => setCustomEquipment(e.target.value)}
+              placeholder="Ej. Mancuernas, Barra, Polea, Peso corporal..."
+              className={UI_INPUT.base}
+            />
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+              Instrucciones técnicas
             </label>
             <textarea
               rows={3}

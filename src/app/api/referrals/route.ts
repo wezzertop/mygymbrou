@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
-import { createAdminSupabaseClient } from "@/lib/supabase/server";
+import {
+  createAdminSupabaseClient,
+  createServerSupabaseClient,
+} from "@/lib/supabase/server";
 import {
   DEFAULT_PROMO_CODES,
   generateCoachReferralCode,
@@ -14,7 +17,7 @@ export async function GET(request: Request) {
 
   const adminClient = createAdminSupabaseClient();
 
-  // 1) Consulta del resumen de referidos + cola consecutiva del Coach
+  // 1) Consulta del resumen de referidos + cola consecutiva del Coach (autenticada)
   if (coachIdParam) {
     if (!adminClient) {
       return NextResponse.json({
@@ -24,6 +27,32 @@ export async function GET(request: Request) {
         redemptionsCount: 0,
         mode: "demo",
       });
+    }
+
+    const supabase = await createServerSupabaseClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (!user) {
+      return NextResponse.json(
+        { error: "Debes iniciar sesión para consultar tus referidos." },
+        { status: 401 }
+      );
+    }
+
+    if (user.id !== coachIdParam) {
+      const { data: callerProf } = await adminClient
+        .from("profiles")
+        .select("role")
+        .eq("id", user.id)
+        .maybeSingle();
+      if (callerProf?.role !== "admin") {
+        return NextResponse.json(
+          { error: "No tienes permiso para consultar los referidos de otro Coach." },
+          { status: 403 }
+        );
+      }
     }
 
     try {

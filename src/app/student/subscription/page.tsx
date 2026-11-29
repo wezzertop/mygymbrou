@@ -27,6 +27,8 @@ import {
   VerifiedPersonBadge,
 } from "@/components/VerificationBadge";
 import { DiplomaViewerModal } from "@/components/DiplomaViewerModal";
+import { PendingCoachInvitesBanner } from "@/components/PendingCoachInvitesBanner";
+import { ProfileAvatarWithStatus } from "@/components/ProfileAvatarWithStatus";
 import { Button, ResponsiveModal } from "@/components/ui";
 
 const COACHING_TEXT: Record<CoachingMode, string> = {
@@ -65,13 +67,14 @@ export default function StudentSubscriptionPage() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [selectedUpgrade]);
 
-  const relation =
-    students.find(
-      (s) =>
-        s.student_id === studentProfile.id &&
-        s.invite_status === "active" &&
-        (!coachProfile.id || s.coach_id === coachProfile.id)
-    ) || students.find((s) => s.student_id === studentProfile.id);
+  const relation = students.find(
+    (s) =>
+      s.student_id === studentProfile.id &&
+      s.invite_status === "active" &&
+      (!coachProfile.id || s.coach_id === coachProfile.id)
+  ) || students.find(
+    (s) => s.student_id === studentProfile.id && s.invite_status === "active"
+  );
   const coachPlans = coachProfile.id
     ? subscriptionPlans.filter((p) => p.coach_id === coachProfile.id)
     : subscriptionPlans;
@@ -90,8 +93,59 @@ export default function StudentSubscriptionPage() {
     setRequestSent(true);
   };
 
+  if (!relation) {
+    return (
+      <div className="space-y-6">
+        <PendingCoachInvitesBanner />
+        <div>
+          <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-400">
+            Modo Independiente
+          </span>
+          <h1 className="text-2xl font-extrabold text-white">
+            Mi Suscripción y Coach
+          </h1>
+          <p className="text-xs text-zinc-400">
+            Actualmente entrenas por tu cuenta sin un Coach activo vinculado.
+          </p>
+        </div>
+
+        <section className="rounded-2xl border border-white/[0.08] bg-[#0e0f12] p-6 space-y-4">
+          <div className="flex items-start gap-3">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-400">
+              <Sparkles className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="text-base font-bold text-white">
+                Entrena libre o vincula a tu Coach cuando quieras
+              </h2>
+              <p className="mt-1 text-xs leading-relaxed text-zinc-400">
+                Puedes armar tus propias rutinas visuales y registrar tus avances gratis, o explorar el directorio de Coaches verificados y aceptar invitaciones desde tu cuenta.
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2.5 pt-1">
+            <Link
+              href="/student/coaches"
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#00FF90] px-4 text-xs font-extrabold text-zinc-950 transition hover:bg-[#48b73d]"
+            >
+              <Search className="h-3.5 w-3.5" />
+              Explorar Coaches Verificados
+            </Link>
+            <Link
+              href="/student/workouts"
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.04] px-4 text-xs font-semibold text-zinc-200 transition hover:border-white/30 hover:text-white"
+            >
+              Armar mi Plan Personal
+            </Link>
+          </div>
+        </section>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
+      <PendingCoachInvitesBanner />
       <div>
         <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-400">
           Membresía y Beneficios
@@ -109,13 +163,17 @@ export default function StudentSubscriptionPage() {
       <section className="relative overflow-hidden rounded-xl border border-white/[0.08] bg-[#0e0f12] p-6 shadow-2xl">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex items-center gap-3.5">
-            <img
-              src={
+            <ProfileAvatarWithStatus
+              userId={coachProfile.id}
+              name={coachProfile.full_name}
+              avatarUrl={
                 coachProfile.avatar_url ||
                 "https://images.unsplash.com/photo-1567013127542-490d757e51fc?auto=format&fit=crop&w=128&q=80"
               }
-              alt={coachProfile.full_name}
-              className="h-14 w-14 rounded-xl object-cover ring-2 ring-emerald-500/40"
+              viewerRole="student"
+              size="lg"
+              profileHref="/student/coaches"
+              profileActionLabel="Ver directorio de coaches"
             />
             <div>
               <p className="text-xs text-zinc-400">Plan Activo Actual</p>

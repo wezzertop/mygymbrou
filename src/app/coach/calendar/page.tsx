@@ -433,7 +433,7 @@ export default function CoachCalendarPage() {
               </h3>
             </div>
             <Link
-              href="/coach/agenda"
+              href="/coach/agenda?new=true"
               className="rounded-lg bg-white/[0.06] px-2.5 py-1.5 text-[11px] font-bold text-emerald-300 hover:bg-white/[0.12]"
             >
               + Cita
@@ -470,9 +470,10 @@ export default function CoachCalendarPage() {
                 Citas Programadas
               </p>
               {selectedDetails.dayApts.map((apt) => (
-                <div
+                <Link
                   key={apt.id}
-                  className="rounded-xl border border-white/[0.08] bg-emerald-500/10 p-3 text-xs"
+                  href={`/coach/students/${apt.student_id}`}
+                  className="block rounded-xl border border-white/[0.08] bg-emerald-500/10 p-3 text-xs transition hover:border-emerald-500/35 hover:bg-emerald-500/15"
                 >
                   <p className="font-bold text-white">{apt.student_name}</p>
                   <p className="text-cyan-200">{apt.title}</p>
@@ -482,7 +483,7 @@ export default function CoachCalendarPage() {
                       timeStyle: "short",
                     })}
                   </p>
-                </div>
+                </Link>
               ))}
             </div>
           )}

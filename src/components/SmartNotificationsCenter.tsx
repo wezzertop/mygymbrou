@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { getDaysRemaining, useApp } from "@/context/AppContext";
+import { getLocalIsoDate } from "@/lib/date-utils";
 import { isPendingInviteStatus } from "@/lib/student-record-constants";
 import { PendingCoachInvitesBanner } from "@/components/PendingCoachInvitesBanner";
 
@@ -67,11 +68,13 @@ export function SmartNotificationsCenter({
   // Alertas proactivas generadas en tiempo real según el estado de pagos, citas y progreso
   const smartAlerts = useMemo<SmartAlert[]>(() => {
     const alerts: SmartAlert[] = [];
-    const todayIso = new Date().toISOString().split("T")[0];
+    const todayIso = getLocalIsoDate();
 
     if (role === "student") {
       // 1. Aviso de pago / suscripción hacia el Coach
-      const relation = students.find((s) => s.student_id === studentProfile.id);
+      const relation = students.find(
+        (s) => s.student_id === studentProfile.id && s.invite_status === "active"
+      );
       if (relation) {
         const daysLeft = getDaysRemaining(
           relation.expires_at || relation.next_billing_date
@@ -244,7 +247,8 @@ export function SmartNotificationsCenter({
     role === "student"
       ? students.filter(
           (s) =>
-            s.invite_status === "pending_acceptance" &&
+            (s.invite_status === "pending_acceptance" ||
+              s.invite_status === "pending") &&
             (s.student_id === studentProfile.id ||
               s.invited_email.toLowerCase() ===
                 studentProfile.email.toLowerCase())

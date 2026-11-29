@@ -361,20 +361,19 @@ export function StudentShell({ children }: { children: React.ReactNode }) {
                 <LogOut className="h-3.5 w-3.5" />
                 <span>{isDemoView ? "Salir Demo" : "Cerrar sesión"}</span>
               </button>
-              <Link
-                href="/student/profile"
-                aria-label="Mi Perfil y Metas"
-                className="rounded-full ring-1 ring-white/20 transition hover:ring-white/40"
-              >
-                <img
-                  src={
-                    studentProfile.avatar_url ||
-                    "https://images.unsplash.com/photo-1548690312-e3b507d8c110?auto=format&fit=crop&w=128&q=80"
-                  }
-                  alt={studentProfile.full_name}
-                  className="h-8 w-8 rounded-full object-cover"
-                />
-              </Link>
+              <ProfileAvatarWithStatus
+                userId={studentProfile.id || authUserId || "student-1"}
+                name={studentProfile.full_name}
+                avatarUrl={
+                  studentProfile.avatar_url ||
+                  "https://images.unsplash.com/photo-1548690312-e3b507d8c110?auto=format&fit=crop&w=128&q=80"
+                }
+                viewerRole="student"
+                size="sm"
+                profileHref="/student/profile"
+                profileActionLabel="Mi Perfil y Metas"
+                ariaLabel="Mi Perfil y Estado"
+              />
             </div>
 
             {/* Mobile clean Avatar Account Menu (with Status ring when active) */}

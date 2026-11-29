@@ -75,7 +75,12 @@ export function CoachDirectoryView({
         // Exigir verificación obligatoria de identidad en 15 días para coaches en plan Free
         const isFree =
           !c.saas_plan_tier || c.saas_plan_tier === "free";
-        if (isFree && !c.is_verified_identity && c.verification_deadline_at) {
+        if (
+          isFree &&
+          !c.is_verified_identity &&
+          c.verification_status !== "pending" &&
+          c.verification_deadline_at
+        ) {
           const deadlineMs = new Date(c.verification_deadline_at).getTime();
           if (!Number.isNaN(deadlineMs) && deadlineMs < nowMs) {
             return false;

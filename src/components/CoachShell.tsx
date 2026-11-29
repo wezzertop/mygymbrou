@@ -69,8 +69,12 @@ export function CoachShell({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const nowMs = Date.now();
   const upcomingAppointmentsCount = appointments.filter(
-    (a) => a.status === "scheduled"
+    (a) =>
+      a.status === "scheduled" &&
+      (!coachProfile.id || a.coach_id === coachProfile.id) &&
+      new Date(a.scheduled_at).getTime() >= nowMs - 3600_000
   ).length;
   const pendingInquiriesCount = coachInquiries.filter(
     (i) =>
@@ -81,6 +85,8 @@ export function CoachShell({ children }: { children: React.ReactNode }) {
     students.filter(
       (s) =>
         s.invite_status === "pending" ||
+        s.invite_status === "pending_signup" ||
+        s.invite_status === "pending_acceptance" ||
         s.subscription_status === "pending_payment" ||
         s.subscription_status === "expired" ||
         s.verification_status === "pending"

@@ -99,8 +99,20 @@ export async function GET(request: Request) {
       );
     }
 
+function maskEmailForPrivacy(email: string): string {
+  const clean = email.trim().toLowerCase();
+  const atIdx = clean.indexOf("@");
+  if (atIdx <= 0) return "";
+  const local = clean.slice(0, atIdx);
+  const domain = clean.slice(atIdx + 1);
+  if (local.length <= 2) {
+    return `${local[0]}***@${domain}`;
+  }
+  return `${local[0]}${"*".repeat(Math.min(4, local.length - 2))}${local[local.length - 1]}@${domain}`;
+}
+
     const stripped = q.replace(/^@+/, "").trim();
-    const safePattern = stripped.replace(/[%_,()]/g, "");
+    const safePattern = stripped.replace(/[%,()]/g, "");
     if (!safePattern) {
       return NextResponse.json({ students: [] });
     }
@@ -160,21 +172,28 @@ export async function GET(request: Request) {
         .filter(Boolean)
     );
 
+    const strippedLower = stripped.toLowerCase();
     const results = rows
       .filter((r) => r.id !== user.id)
       .map((r) => {
         const emailLower = (r.email || "").toLowerCase();
+        const alreadyLinked =
+          existingIds.has(r.id) || existingEmails.has(emailLower);
+        const exactEmailMatch =
+          Boolean(emailLower) && strippedLower === emailLower;
         return {
           id: r.id,
           full_name: r.full_name || "Alumno MiGymBrou",
-          email: emailLower,
+          email:
+            alreadyLinked || exactEmailMatch
+              ? emailLower
+              : maskEmailForPrivacy(emailLower),
           username: r.username || null,
           avatar_url: r.avatar_url || null,
           fitness_goal: r.fitness_goal || null,
           is_verified_identity: Boolean(r.is_verified_identity),
           student_mode: r.student_mode || "with_coach",
-          already_linked:
-            existingIds.has(r.id) || existingEmails.has(emailLower),
+          already_linked: alreadyLinked,
         };
       });
 

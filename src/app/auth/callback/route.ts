@@ -4,6 +4,10 @@ import {
   createAdminSupabaseClient,
   createServerSupabaseClient,
 } from "@/lib/supabase/server";
+import {
+  CURRENT_PRIVACY_VERSION,
+  CURRENT_TERMS_VERSION,
+} from "@/lib/legal";
 
 function sanitizeNextPath(next: string | null): string | null {
   if (!next || !next.startsWith("/") || next.startsWith("//")) {
@@ -82,7 +86,7 @@ export async function GET(request: Request) {
     try {
       const adminClient = createAdminSupabaseClient();
       if (adminClient) {
-        // Sincronizar @username y student_mode desde user_metadata al confirmar cuenta
+        // Sincronizar @username, student_mode y aceptación legal 2026-11-v2 desde user_metadata al confirmar cuenta
         const metaUsername =
           typeof user.user_metadata?.username === "string"
             ? user.user_metadata.username.trim().toLowerCase()
@@ -92,11 +96,60 @@ export async function GET(request: Request) {
           user.user_metadata?.student_mode === "with_coach"
             ? user.user_metadata.student_mode
             : null;
-        if (metaUsername || metaStudentMode) {
-          const patch: Record<string, unknown> = {};
-          if (metaUsername) patch.username = metaUsername;
-          if (metaStudentMode) patch.student_mode = metaStudentMode;
-          await adminClient.from("profiles").update(patch).eq("id", user.id);
+        const metaTermsVersion =
+          typeof user.user_metadata?.terms_version === "string"
+            ? user.user_metadata.terms_version
+            : null;
+        const metaPrivacyVersion =
+          typeof user.user_metadata?.privacy_version === "string"
+            ? user.user_metadata.privacy_version
+            : null;
+        const metaAcceptedAt =
+          typeof user.user_metadata?.terms_accepted_at === "string"
+            ? user.user_metadata.terms_accepted_at
+            : new Date().toISOString();
+
+        const patch: Record<string, unknown> = {};
+        if (metaUsername) patch.username = metaUsername;
+        if (metaStudentMode) patch.student_mode = metaStudentMode;
+        if (
+          metaTermsVersion === CURRENT_TERMS_VERSION &&
+          metaPrivacyVersion === CURRENT_PRIVACY_VERSION
+        ) {
+          patch.terms_version = CURRENT_TERMS_VERSION;
+          patch.privacy_version = CURRENT_PRIVACY_VERSION;
+          patch.terms_accepted_at = metaAcceptedAt;
+          patch.privacy_accepted_at = metaAcceptedAt;
+        }
+        if (Object.keys(patch).length > 0) {
+          const { error: patchErr } = await adminClient
+            .from("profiles")
+            .update(patch)
+            .eq("id", user.id);
+          if (patchErr && (metaUsername || metaStudentMode)) {
+            const fallbackPatch: Record<string, unknown> = {};
+            if (metaUsername) fallbackPatch.username = metaUsername;
+            if (metaStudentMode) fallbackPatch.student_mode = metaStudentMode;
+            await adminClient
+              .from("profiles")
+              .update(fallbackPatch)
+              .eq("id", user.id);
+          }
+        }
+        if (
+          metaTermsVersion === CURRENT_TERMS_VERSION &&
+          metaPrivacyVersion === CURRENT_PRIVACY_VERSION
+        ) {
+          await adminClient
+            .from("legal_acceptances")
+            .insert({
+              user_id: user.id,
+              terms_version: CURRENT_TERMS_VERSION,
+              privacy_version: CURRENT_PRIVACY_VERSION,
+              accepted_at: metaAcceptedAt,
+              context: "email_confirm_callback",
+            })
+            .then(() => undefined, () => undefined);
         }
 
         const cleanEmail = user.email.toLowerCase();

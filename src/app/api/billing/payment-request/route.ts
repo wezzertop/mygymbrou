@@ -19,16 +19,16 @@ export async function POST(request: Request) {
     } = body as {
       coach_name?: string;
       coach_email?: string;
-      plan_tier?: "base" | "pro" | "studio";
+      plan_tier?: "pro" | "studio";
       transfer_reference?: string;
       receipt_url?: string;
       receipt_name?: string;
       notes?: string;
     };
 
-    if (!plan_tier || !["base", "pro", "studio"].includes(plan_tier)) {
+    if (!plan_tier || !["pro", "studio"].includes(plan_tier)) {
       return NextResponse.json(
-        { error: "Selecciona un plan de pago válido (Base, Pro o Estudio)." },
+        { error: "Selecciona un plan de pago válido (Coach Pro o Estudio / Team)." },
         { status: 400 }
       );
     }

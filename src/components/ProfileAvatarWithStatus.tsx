@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Eye, User } from "lucide-react";
 import { useApp } from "@/context/AppContext";
 import { openStatusViewer } from "@/lib/status-events";
 
@@ -34,6 +35,7 @@ export function ProfileAvatarWithStatus({
   viewerRole,
   size = "sm",
   preferProfileAction = false,
+  profileActionLabel,
   onOpenProfile,
   profileHref,
   stopPropagation = false,
@@ -41,6 +43,8 @@ export function ProfileAvatarWithStatus({
   ariaLabel,
 }: ProfileAvatarWithStatusProps) {
   const router = useRouter();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
   const {
     coachProfile,
     studentProfile,
@@ -50,6 +54,20 @@ export function ProfileAvatarWithStatus({
     authUserId,
     isDemoMode,
   } = useApp();
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const handleOutside = (ev: MouseEvent) => {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(ev.target as Node)
+      ) {
+        setMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleOutside);
+    return () => document.removeEventListener("mousedown", handleOutside);
+  }, [menuOpen]);
 
   const currentProfile = viewerRole === "coach" ? coachProfile : studentProfile;
   const currentUserId =
@@ -72,7 +90,7 @@ export function ProfileAvatarWithStatus({
           ((s.coach_id === currentUserId && s.student_id === userId) ||
             (s.student_id === currentUserId && s.coach_id === userId))
       ) ||
-      (viewerRole === "student" && coachProfile.id === userId);
+      (isDemoMode && viewerRole === "student" && coachProfile.id === userId);
 
     const isFollower =
       isOwn ||
@@ -105,22 +123,33 @@ export function ProfileAvatarWithStatus({
     currentUserId,
     viewerRole,
     coachProfile.id,
+    isDemoMode,
   ]);
 
-  const handleClick = (e: React.MouseEvent) => {
-    if (stopPropagation) e.stopPropagation();
+  const hasProfileTarget = Boolean(onOpenProfile || profileHref);
 
-    // Cero fricción: si tiene estado autorizado y no es el botón del menú principal, abrir directo el estado
-    if (!preferProfileAction && hasActiveStatus && userId) {
-      openStatusViewer(userId);
-      return;
-    }
-
+  const runProfileAction = () => {
+    setMenuOpen(false);
     if (onOpenProfile) {
       onOpenProfile();
     } else if (profileHref) {
       router.push(profileHref);
     }
+  };
+
+  const handleClick = (e: React.MouseEvent) => {
+    if (stopPropagation) e.stopPropagation();
+
+    if (!preferProfileAction && hasActiveStatus && userId) {
+      if (hasProfileTarget) {
+        setMenuOpen((o) => !o);
+      } else {
+        openStatusViewer(userId);
+      }
+      return;
+    }
+
+    runProfileAction();
   };
 
   const ringClass = hasActiveStatus
@@ -130,28 +159,63 @@ export function ProfileAvatarWithStatus({
     : "ring-1 ring-white/15 hover:ring-white/30";
 
   return (
-    <button
-      type="button"
-      onClick={handleClick}
-      aria-label={
-        ariaLabel ||
-        (hasActiveStatus && !preferProfileAction
-          ? `Ver estado de ${name}`
-          : `Abrir perfil de ${name}`)
-      }
-      className={`relative flex shrink-0 items-center justify-center rounded-full transition active:scale-95 ${SIZE_CLASSES[size]} ${ringClass} ${className}`}
-    >
-      {avatarUrl ? (
-        <img
-          src={avatarUrl}
-          alt={name}
-          className="h-full w-full rounded-full object-cover"
-        />
-      ) : (
-        <span className="flex h-full w-full items-center justify-center rounded-full bg-white/[0.06] font-bold text-emerald-400">
-          {(name || "U").slice(0, 2).toUpperCase()}
-        </span>
+    <div ref={containerRef} className="relative inline-flex shrink-0">
+      <button
+        type="button"
+        onClick={handleClick}
+        aria-label={
+          ariaLabel ||
+          (hasActiveStatus && !preferProfileAction
+            ? `Opciones y estado de ${name}`
+            : `Abrir perfil de ${name}`)
+        }
+        className={`relative flex shrink-0 items-center justify-center rounded-full transition active:scale-95 ${SIZE_CLASSES[size]} ${ringClass} ${className}`}
+      >
+        {avatarUrl ? (
+          <img
+            src={avatarUrl}
+            alt={name}
+            className="h-full w-full rounded-full object-cover"
+          />
+        ) : (
+          <span className="flex h-full w-full items-center justify-center rounded-full bg-white/[0.06] font-bold text-emerald-400">
+            {(name || "U").slice(0, 2).toUpperCase()}
+          </span>
+        )}
+      </button>
+
+      {menuOpen && hasActiveStatus && userId && (
+        <div
+          onClick={(e) => {
+            if (stopPropagation) e.stopPropagation();
+          }}
+          className="absolute left-0 top-full z-50 mt-2 w-48 overflow-hidden rounded-xl border border-white/15 bg-[#0e0f12] p-1 shadow-2xl"
+        >
+          <button
+            type="button"
+            onClick={(e) => {
+              if (stopPropagation) e.stopPropagation();
+              setMenuOpen(false);
+              openStatusViewer(userId);
+            }}
+            className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold text-[#00FF90] transition hover:bg-[#00FF90]/10"
+          >
+            <Eye className="h-3.5 w-3.5 shrink-0" />
+            <span>Ver estado</span>
+          </button>
+          <button
+            type="button"
+            onClick={(e) => {
+              if (stopPropagation) e.stopPropagation();
+              runProfileAction();
+            }}
+            className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-zinc-200 transition hover:bg-white/[0.07]"
+          >
+            <User className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+            <span>{profileActionLabel || "Ver opciones"}</span>
+          </button>
+        </div>
       )}
-    </button>
+    </div>
   );
 }

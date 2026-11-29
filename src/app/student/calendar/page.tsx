@@ -67,7 +67,9 @@ export default function StudentCalendarPage() {
     setCurrentMonth(new Date(now.getFullYear(), now.getMonth(), 1));
   };
 
-  const relation = students.find((s) => s.student_id === studentProfile.id);
+  const relation = students.find(
+    (s) => s.student_id === studentProfile.id && s.invite_status === "active"
+  );
   const expiresIso = relation?.expires_at || relation?.next_billing_date;
 
   const activeWorkout = workouts.find(
@@ -415,6 +417,28 @@ export default function StudentCalendarPage() {
               className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-white hover:bg-zinc-200 px-4 py-2 text-xs font-bold text-zinc-950"
             >
               {selInfo.completedLog ? "Ver Rutina" : "Abrir y Entrenar"}
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+        ) : selInfo.completedLog ? (
+          <div className="flex flex-col justify-between gap-3 rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-4 sm:flex-row sm:items-center">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                <span className="text-xs font-bold text-white">
+                  {selInfo.completedLog.workout_day_title || "Sesión extra completada"}
+                </span>
+              </div>
+              <p className="text-xs font-semibold text-emerald-300">
+                Sesión registrada ({selInfo.completedLog.exercises_completed}/
+                {selInfo.completedLog.total_exercises} ejercicios)
+              </p>
+            </div>
+            <Link
+              href="/student/workouts"
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-white px-4 py-2 text-xs font-bold text-zinc-950 hover:bg-zinc-200"
+            >
+              Ver Rutina
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>

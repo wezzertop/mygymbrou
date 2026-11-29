@@ -196,7 +196,8 @@ export default function CoachProfilePage() {
       specialty,
       phone,
       city,
-      years_experience: Number(yearsExperience) || 1,
+      years_experience:
+        yearsExperience === "" ? 0 : Math.max(0, Number(yearsExperience) || 0),
       bio,
       accepting_students: acceptingStudents,
     });
