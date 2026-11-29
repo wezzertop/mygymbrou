@@ -6,6 +6,7 @@ import {
   ClipboardList,
   Dumbbell,
   HeartPulse,
+  Pencil,
   Phone,
   Save,
   ShieldCheck,
@@ -17,6 +18,7 @@ import {
   SESSION_DURATION_OPTIONS,
 } from "@/lib/student-record-constants";
 import type { CoachStudentRecord, CoachStudentRelation } from "@/types/database";
+import { Button, ResponsiveModal } from "@/components/ui";
 
 interface StudentClinicalRecordTabProps {
   student: CoachStudentRelation;
@@ -36,6 +38,7 @@ export function StudentClinicalRecordTab({
   record,
   onSave,
 }: StudentClinicalRecordTabProps) {
+  const [editModalOpen, setEditModalOpen] = useState(false);
   const [phone, setPhone] = useState(record?.phone || student.phone || "");
   const [goals, setGoals] = useState<string[]>(
     record?.goals && record.goals.length > 0
@@ -121,24 +124,147 @@ export function StudentClinicalRecordTab({
       session_duration_hours: sessionDuration || undefined,
       initial_coach_notes: coachNotes.trim() || undefined,
     });
+    setEditModalOpen(false);
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5">
-      {/* Privacy banner */}
-      <div className="flex items-start gap-2.5 rounded-xl border border-[#00FF90]/25 bg-[#00FF90]/[0.06] px-4 py-3 text-xs text-zinc-300">
-        <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#00FF90]" />
-        <div>
-          <p className="font-bold text-white">
-            Expediente Aislado y Confidencial (Multi-Tenant)
+    <div className="space-y-4">
+      {/* Clean Summary View + Button to open Full-Screen Modal */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/[0.08] bg-[#0e0f12] p-4 sm:p-5">
+        <div className="flex items-start gap-2.5">
+          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
+          <div>
+            <p className="text-sm font-semibold text-white">
+              Ficha Clínica de {student.invited_name}
+            </p>
+            <p className="mt-0.5 text-xs text-zinc-400">
+              Expediente confidencial visible únicamente para ti.
+            </p>
+          </div>
+        </div>
+        <Button
+          variant="primary"
+          size="sm"
+          onClick={() => setEditModalOpen(true)}
+        >
+          <Pencil className="h-3.5 w-3.5" />
+          Editar Ficha
+        </Button>
+      </div>
+
+      {/* Summary Cards Grid */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="space-y-2 rounded-2xl border border-white/[0.08] bg-[#0e0f12] p-4">
+          <p className="flex items-center gap-1.5 text-xs font-semibold text-emerald-400">
+            <Phone className="h-3.5 w-3.5" />
+            Contacto y Objetivos
           </p>
-          <p className="mt-0.5 text-[11px] text-zinc-400">
-            Esta ficha clínica pertenece únicamente a tu relación con{" "}
-            <strong className="text-zinc-200">{student.invited_name}</strong> y
-            nunca es visible para otros entrenadores.
+          <p className="text-xs text-zinc-300">
+            <span className="text-zinc-500">WhatsApp / Tel:</span>{" "}
+            {phone || "Sin registrar"}
+          </p>
+          <div className="flex flex-wrap gap-1.5 pt-1">
+            {goals.length > 0 ? (
+              goals.map((g) => (
+                <span
+                  key={g}
+                  className="rounded-full border border-emerald-500/35 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300"
+                >
+                  {g}
+                </span>
+              ))
+            ) : (
+              <span className="text-xs text-zinc-500">Sin objetivos definidos</span>
+            )}
+          </div>
+        </div>
+
+        <div className="space-y-2 rounded-2xl border border-white/[0.08] bg-[#0e0f12] p-4">
+          <p className="flex items-center gap-1.5 text-xs font-semibold text-emerald-400">
+            <HeartPulse className="h-3.5 w-3.5" />
+            Salud y Restricciones
+          </p>
+          <p className="text-xs text-zinc-300">
+            <span className="text-zinc-500">Lesiones:</span>{" "}
+            {hasInjuries ? injuriesDetail || "Sí" : "Ninguna"}
+          </p>
+          <p className="text-xs text-zinc-300">
+            <span className="text-zinc-500">Condiciones crónicas:</span>{" "}
+            {hasChronic ? chronicDetail || "Sí" : "Ninguna"}
+          </p>
+          <p className="text-xs text-zinc-300">
+            <span className="text-zinc-500">Medicamentos:</span>{" "}
+            {takesMeds ? medsDetail || "Sí" : "Ninguno"}
+          </p>
+          {allergies && (
+            <p className="text-xs text-rose-300">
+              <span className="font-semibold">Alergias:</span> {allergies}
+            </p>
+          )}
+          {supplements && (
+            <p className="text-xs text-zinc-300">
+              <span className="text-zinc-500">Suplementos:</span> {supplements}
+            </p>
+          )}
+        </div>
+
+        <div className="space-y-2 rounded-2xl border border-white/[0.08] bg-[#0e0f12] p-4">
+          <p className="flex items-center gap-1.5 text-xs font-semibold text-emerald-400">
+            <Dumbbell className="h-3.5 w-3.5" />
+            Experiencia y Disponibilidad
+          </p>
+          <p className="text-xs text-zinc-300">
+            <span className="text-zinc-500">Experiencia:</span>{" "}
+            {gymExperience || "Sin especificar"}
+          </p>
+          <p className="text-xs text-zinc-300">
+            <span className="text-zinc-500">Frecuencia:</span>{" "}
+            {daysPerWeek ? `${daysPerWeek} días/semana` : "Sin especificar"}
+            {sessionDuration ? ` · ${sessionDuration}` : ""}
+          </p>
+        </div>
+
+        <div className="space-y-2 rounded-2xl border border-white/[0.08] bg-[#0e0f12] p-4">
+          <p className="flex items-center gap-1.5 text-xs font-semibold text-emerald-400">
+            <ClipboardList className="h-3.5 w-3.5" />
+            Notas Clínicas del Coach
+          </p>
+          <p className="text-xs leading-relaxed text-zinc-300">
+            {coachNotes || "Sin observaciones registradas todavía."}
           </p>
         </div>
       </div>
+
+      {/* Full-Screen Mobile / Modal Form: Editar Ficha Clínica */}
+      <ResponsiveModal
+        open={editModalOpen}
+        onClose={() => setEditModalOpen(false)}
+        title="Editar Ficha Clínica"
+        subtitle={student.invited_name}
+        icon={
+          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-400">
+            <ClipboardList className="h-4 w-4" />
+          </span>
+        }
+        maxWidthClass="sm:max-w-2xl"
+        footer={
+          <Button
+            type="submit"
+            form="student-clinical-record-form"
+            variant="emerald"
+            size="lg"
+            fullWidth
+          >
+            <Save className="h-4 w-4" />
+            Guardar Expediente Clínico
+          </Button>
+        }
+      >
+        <form
+          id="student-clinical-record-form"
+          onSubmit={handleSubmit}
+          className="space-y-5"
+        >
 
       {/* Contacto y Objetivos */}
       <div className="space-y-4 rounded-xl border border-white/[0.08] bg-[#0e0f12] p-5">
@@ -421,16 +547,8 @@ export function StudentClinicalRecordTab({
           />
         </div>
       </div>
-
-      <div className="flex justify-end">
-        <button
-          type="submit"
-          className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#00FF90] px-6 text-xs font-extrabold text-zinc-950 transition hover:bg-[#48b73d]"
-        >
-          <Save className="h-4 w-4" />
-          Guardar Expediente Clínico
-        </button>
-      </div>
-    </form>
+        </form>
+      </ResponsiveModal>
+    </div>
   );
 }

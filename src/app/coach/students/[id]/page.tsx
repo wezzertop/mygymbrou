@@ -414,20 +414,19 @@ export default function Student360Page() {
 
           <div className="flex flex-wrap items-center gap-2">
             <Button
-              variant="emerald"
+              variant="secondary"
               size="sm"
-              tooltip="Generar reportes PDF y compartir"
+              tooltip="Compartir expediente o exportar PDF"
               onClick={() => setExportModalOpen(true)}
             >
-              <FileText className="h-4 w-4" />
-              <span className="sm:hidden">PDF</span>
-              <span className="hidden sm:inline">Reportes PDF</span>
+              <Share2 className="h-3.5 w-3.5 text-emerald-400" />
+              <span>Compartir</span>
             </Button>
             <Link
               href={`/coach/agenda?student=${studentId}`}
               className={buttonClasses({ variant: "secondary", size: "sm" })}
             >
-              <Calendar className="h-4 w-4 text-emerald-400" />
+              <Calendar className="h-3.5 w-3.5 text-emerald-400" />
               <span className="sm:hidden">Cita</span>
               <span className="hidden sm:inline">Agendar Cita</span>
             </Link>
@@ -439,7 +438,7 @@ export default function Student360Page() {
                 setShowNewForm(true);
               }}
             >
-              <Plus className="h-4 w-4" />
+              <Plus className="h-3.5 w-3.5" />
               <span className="sm:hidden">Medición</span>
               <span className="hidden sm:inline">Nueva Medición</span>
             </Button>
@@ -751,14 +750,14 @@ export default function Student360Page() {
         </div>
       )}
 
-      {/* 360° Tabs */}
-      <div className="grid grid-cols-2 gap-2 rounded-xl border border-white/[0.08] bg-[#060607] p-1.5 sm:grid-cols-5">
+      {/* 360° Tabs — Clean Horizontal Pill Bar */}
+      <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-1">
         {(
           [
-            { key: "assessment", label: "Evaluación y Medidas", icon: Activity },
+            { key: "assessment", label: "Medidas", icon: Activity },
             { key: "clinical", label: "Ficha Clínica", icon: ClipboardList },
-            { key: "workout", label: "Rutina Asignada", icon: Dumbbell },
-            { key: "diet", label: "Dieta Asignada", icon: Utensils },
+            { key: "workout", label: "Rutina", icon: Dumbbell },
+            { key: "diet", label: "Dieta", icon: Utensils },
             { key: "subscription", label: "Suscripción", icon: CreditCard },
           ] as const
         ).map((tab) => {
@@ -769,14 +768,14 @@ export default function Student360Page() {
               key={tab.key}
               type="button"
               onClick={() => setActiveTab(tab.key)}
-              className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-bold transition ${
+              className={`inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3.5 text-xs font-semibold transition ${
                 active
                   ? "bg-white text-zinc-950 shadow"
-                  : "text-zinc-400 hover:bg-[#0e0f12] hover:text-white"
+                  : "border border-white/10 bg-[#0e0f12] text-zinc-400 hover:border-white/25 hover:text-white"
               }`}
             >
-              <Icon className="h-4 w-4" />
-              <span className="truncate">{tab.label}</span>
+              <Icon className="h-3.5 w-3.5" />
+              <span>{tab.label}</span>
             </button>
           );
         })}
@@ -797,27 +796,39 @@ export default function Student360Page() {
       {/* TAB 1: EVALUACIÓN Y MEDIDAS */}
       {activeTab === "assessment" && (
         <div className="space-y-6">
-          {showNewForm && (
+          {/* Full-Screen Mobile / Modal: Nueva Evaluación Antropométrica */}
+          <ResponsiveModal
+            open={showNewForm}
+            onClose={() => setShowNewForm(false)}
+            title="Nueva Evaluación"
+            subtitle={`Antropometría y diagnóstico de ${student.invited_name}`}
+            icon={
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-400">
+                <Activity className="h-4 w-4" />
+              </span>
+            }
+            maxWidthClass="sm:max-w-2xl"
+            footer={
+              <Button
+                type="submit"
+                form="student-new-assessment-form"
+                variant="primary"
+                size="lg"
+                fullWidth
+              >
+                <Save className="h-4 w-4" />
+                Guardar Evaluación y Notificar
+              </Button>
+            }
+          >
             <form
+              id="student-new-assessment-form"
               onSubmit={handleSaveAssessment}
-              className="space-y-4 rounded-xl border border-white/15 bg-[#0e0f12] p-5"
+              className="space-y-4"
             >
-              <div className="flex items-center justify-between">
-                <h2 className="text-base font-bold text-white">
-                  Capturar Nueva Evaluación Antropométrica
-                </h2>
-                <button
-                  type="button"
-                  onClick={() => setShowNewForm(false)}
-                  className="text-xs text-zinc-400 hover:text-white"
-                >
-                  Cancelar
-                </button>
-              </div>
-
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 <div>
-                  <label className="mb-1 block text-[11px] text-zinc-400">
+                  <label className="mb-1.5 block text-xs font-medium text-zinc-300">
                     Fecha
                   </label>
                   <input
@@ -827,11 +838,11 @@ export default function Student360Page() {
                     onChange={(e) =>
                       setForm({ ...form, assessment_date: e.target.value })
                     }
-                    className="w-full rounded-xl border border-white/15 bg-[#060607] px-3 py-2 text-xs text-white"
+                    className={UI_INPUT.base}
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-[11px] text-zinc-400">
+                  <label className="mb-1.5 block text-xs font-medium text-zinc-300">
                     Peso (kg) *
                   </label>
                   <input
@@ -842,11 +853,11 @@ export default function Student360Page() {
                     onChange={(e) =>
                       setForm({ ...form, weight_kg: e.target.value })
                     }
-                    className="w-full rounded-xl border border-white/15 bg-[#060607] px-3 py-2 text-xs text-white"
+                    className={UI_INPUT.base}
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-[11px] text-zinc-400">
+                  <label className="mb-1.5 block text-xs font-medium text-zinc-300">
                     % Grasa
                   </label>
                   <input
@@ -856,12 +867,12 @@ export default function Student360Page() {
                     onChange={(e) =>
                       setForm({ ...form, body_fat_percentage: e.target.value })
                     }
-                    className="w-full rounded-xl border border-white/15 bg-[#060607] px-3 py-2 text-xs text-white"
+                    className={UI_INPUT.base}
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-[11px] text-zinc-400">
-                    Masa Muscular (kg)
+                  <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+                    Músculo (kg)
                   </label>
                   <input
                     type="number"
@@ -870,47 +881,49 @@ export default function Student360Page() {
                     onChange={(e) =>
                       setForm({ ...form, muscle_mass_kg: e.target.value })
                     }
-                    className="w-full rounded-xl border border-white/15 bg-[#060607] px-3 py-2 text-xs text-white"
+                    className={UI_INPUT.base}
                   />
                 </div>
               </div>
 
-              <p className="text-xs font-semibold text-emerald-400">
-                Perímetros Corporales (cm)
-              </p>
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                {(
-                  [
-                    ["abdomen_cm", "Abdomen (cm)"],
-                    ["waist_cm", "Cintura (cm)"],
-                    ["chest_cm", "Pecho (cm)"],
-                    ["back_width_cm", "Espalda (cm)"],
-                    ["bicep_left_cm", "Bíceps Izq (cm)"],
-                    ["bicep_right_cm", "Bíceps Der (cm)"],
-                    ["thigh_left_cm", "Pierna Izq (cm)"],
-                    ["thigh_right_cm", "Pierna Der (cm)"],
-                  ] as const
-                ).map(([key, label]) => (
-                  <div key={key}>
-                    <label className="mb-1 block text-[11px] text-zinc-400">
-                      {label}
-                    </label>
-                    <input
-                      type="number"
-                      step="0.1"
-                      value={form[key]}
-                      onChange={(e) =>
-                        setForm({ ...form, [key]: e.target.value })
-                      }
-                      className="w-full rounded-xl border border-white/15 bg-[#060607] px-3 py-2 text-xs text-white"
-                    />
-                  </div>
-                ))}
+              <div className="border-t border-white/[0.08] pt-4">
+                <p className="mb-3 text-xs font-semibold text-emerald-400">
+                  Perímetros Corporales (cm)
+                </p>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  {(
+                    [
+                      ["abdomen_cm", "Abdomen (cm)"],
+                      ["waist_cm", "Cintura (cm)"],
+                      ["chest_cm", "Pecho (cm)"],
+                      ["back_width_cm", "Espalda (cm)"],
+                      ["bicep_left_cm", "Bíceps Izq (cm)"],
+                      ["bicep_right_cm", "Bíceps Der (cm)"],
+                      ["thigh_left_cm", "Pierna Izq (cm)"],
+                      ["thigh_right_cm", "Pierna Der (cm)"],
+                    ] as const
+                  ).map(([key, label]) => (
+                    <div key={key}>
+                      <label className="mb-1.5 block text-xs font-medium text-zinc-400">
+                        {label}
+                      </label>
+                      <input
+                        type="number"
+                        step="0.1"
+                        value={form[key]}
+                        onChange={(e) =>
+                          setForm({ ...form, [key]: e.target.value })
+                        }
+                        className={UI_INPUT.base}
+                      />
+                    </div>
+                  ))}
+                </div>
               </div>
 
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-zinc-300">
-                  Análisis y Diagnóstico Profesional del Coach *
+              <div className="border-t border-white/[0.08] pt-4">
+                <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+                  Análisis y Diagnóstico del Coach *
                 </label>
                 <textarea
                   rows={3}
@@ -920,19 +933,11 @@ export default function Student360Page() {
                     setForm({ ...form, coach_analysis_notes: e.target.value })
                   }
                   placeholder="Ej. Excelente reducción abdominal manteniendo masa magra. Ajustaremos cargas en tren superior..."
-                  className="w-full rounded-xl border border-white/15 bg-[#060607] p-3 text-sm text-white outline-none focus:border-emerald-500/60"
+                  className={UI_INPUT.textarea}
                 />
               </div>
-
-              <button
-                type="submit"
-                className="inline-flex items-center gap-2 rounded-xl bg-white hover:bg-zinc-200 px-5 py-2.5 text-xs font-bold text-zinc-950"
-              >
-                <Save className="h-4 w-4" />
-                Guardar Evaluación y Notificar Alumno
-              </button>
             </form>
-          )}
+          </ResponsiveModal>
 
           {/* Latest Comparison Grid */}
           {latest && (
