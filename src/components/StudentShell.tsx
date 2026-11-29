@@ -14,11 +14,13 @@ import {
   LayoutDashboard,
   LogOut,
   Search,
+  Sparkles,
   TrendingUp,
   UserCircle2,
   Utensils,
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
+import { openStatusViewer } from "@/lib/status-events";
 import { VerifiedPersonBadge } from "@/components/VerificationBadge";
 import { OnboardingTour } from "@/components/OnboardingTour";
 import { SanctionNoticeBanner } from "@/components/SanctionNoticeBanner";
@@ -48,6 +50,7 @@ export function StudentShell({ children }: { children: React.ReactNode }) {
     studentProfile,
     notifications,
     appointments,
+    statuses,
     isDemoMode,
     authUserId,
     resetOnboarding,
@@ -385,7 +388,7 @@ export function StudentShell({ children }: { children: React.ReactNode }) {
                 }
                 viewerRole="student"
                 size="sm"
-                profileActionLabel="Ver opciones / Mi perfil"
+                preferProfileAction
                 onOpenProfile={() => setAccountMenuOpen((o) => !o)}
                 ariaLabel="Menú de cuenta Alumno"
               />
@@ -414,6 +417,26 @@ export function StudentShell({ children }: { children: React.ReactNode }) {
                     </div>
 
                     <div className="py-1">
+                      {statuses.some(
+                        (s) =>
+                          s.author_id ===
+                            (studentProfile.id || authUserId || "student-1") &&
+                          s.expires_at > new Date().toISOString()
+                      ) && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAccountMenuOpen(false);
+                            openStatusViewer(
+                              studentProfile.id || authUserId || "student-1"
+                            );
+                          }}
+                          className="flex w-full items-center gap-2.5 rounded-lg bg-emerald-500/10 px-3 py-2.5 text-left text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500/20"
+                        >
+                          <Sparkles className="h-4 w-4 text-[#00FF90]" />
+                          Ver mi estado (24h)
+                        </button>
+                      )}
                       <Link
                         href="/student/appointments"
                         onClick={() => setAccountMenuOpen(false)}
