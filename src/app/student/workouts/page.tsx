@@ -41,7 +41,7 @@ import {
 import { useApp } from "@/context/AppContext";
 import { NonIntrusiveAdBanner } from "@/components/NonIntrusiveAdBanner";
 import { ExerciseVisualDemo } from "@/components/ExerciseVisualDemo";
-import { StudentPersonalPlanBuilderModal } from "@/components/StudentPersonalPlanBuilderModal";
+import { StudentRoutineBuilderView } from "@/components/StudentRoutineBuilderView";
 import { loadLiveExerciseCatalog } from "@/lib/live-exercise-catalog";
 import { subscribeStudentRoutineBuilder } from "@/lib/status-events";
 import { ExerciseLibraryItem, WorkoutPlan } from "@/types/database";
@@ -559,6 +559,26 @@ function StudentWorkoutsContent() {
   const descriptionText = activeWorkout?.description?.trim() || "";
   const isLongDescription =
     descriptionText.length > 105 || descriptionText.includes("\n");
+
+  if (planBuilderOpen) {
+    return (
+      <StudentRoutineBuilderView
+        studentId={studentProfile.id}
+        gender={studentProfile.gender || "female"}
+        fallbackLibrary={mergedLibrary}
+        initialPlan={editingPersonalPlan}
+        onCancel={() => {
+          setPlanBuilderOpen(false);
+          setEditingPersonalPlan(null);
+        }}
+        onSavePlan={(plan, editingWorkoutId) => {
+          handleSavePersonalPlan(plan, editingWorkoutId);
+          setPlanBuilderOpen(false);
+          setEditingPersonalPlan(null);
+        }}
+      />
+    );
+  }
 
   return (
     <div className="space-y-4 pb-28">
@@ -1580,20 +1600,6 @@ function StudentWorkoutsContent() {
           </div>
         </div>
       )}
-
-      {/* Create / Edit Personal Routine Modal */}
-      <StudentPersonalPlanBuilderModal
-        open={planBuilderOpen}
-        onClose={() => {
-          setPlanBuilderOpen(false);
-          setEditingPersonalPlan(null);
-        }}
-        studentId={studentProfile.id}
-        gender={studentProfile.gender || "female"}
-        fallbackLibrary={mergedLibrary}
-        initialPlan={editingPersonalPlan}
-        onSavePlan={handleSavePersonalPlan}
-      />
     </div>
   );
 }
