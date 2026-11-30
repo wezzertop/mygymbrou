@@ -86,7 +86,7 @@
 }
 
 .bottom-above-nav {
-  bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
+  bottom: calc(5.25rem + env(safe-area-inset-bottom, 0px));
 }
 
 /* Clean horizontal pill scrollers on mobile */

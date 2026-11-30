@@ -358,6 +358,11 @@ interface AppContextValue extends AppState {
     notifyStudent?: boolean
   ) => BodyAssessment;
   addWorkoutPlan: (plan: Omit<WorkoutPlan, "id" | "created_at">) => WorkoutPlan;
+  updateWorkoutPlan: (
+    workoutId: string,
+    plan: Omit<WorkoutPlan, "id" | "created_at">
+  ) => void;
+  deleteWorkoutPlan: (workoutId: string) => void;
   assignWorkoutToStudent: (templateId: string, studentId: string) => void;
   logWorkoutCompleted: (input: {
     student_id: string;
@@ -1959,6 +1964,88 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return created;
   };
 
+  const updateWorkoutPlan: AppContextValue["updateWorkoutPlan"] = (
+    workoutId,
+    plan
+  ) => {
+    setState((prev) => ({
+      ...prev,
+      workouts: prev.workouts.map((w) =>
+        w.id === workoutId
+          ? {
+              ...w,
+              ...plan,
+              id: workoutId,
+              created_at: w.created_at,
+            }
+          : w
+      ),
+    }));
+
+    if (!isDemoMode) {
+      fetch("/api/workouts", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: workoutId,
+          title: plan.title,
+          description: plan.description,
+          goal: plan.goal,
+          level: plan.level,
+          start_date: plan.start_date ?? null,
+          end_date: plan.end_date ?? null,
+          is_active: plan.is_active,
+          days: plan.days,
+        }),
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((res) => {
+          if (res?.workout?.id) {
+            const persisted = res.workout as WorkoutPlan;
+            setState((prev) => ({
+              ...prev,
+              workouts: prev.workouts.map((w) =>
+                w.id === workoutId
+                  ? {
+                      ...persisted,
+                      days: persisted.days.map((d, dIdx) => ({
+                        ...d,
+                        exercises: d.exercises.map((ex, eIdx) => {
+                          const orig = plan.days[dIdx]?.exercises[eIdx];
+                          return orig
+                            ? {
+                                ...orig,
+                                id: ex.id,
+                                workout_day_id: ex.workout_day_id,
+                              }
+                            : ex;
+                        }),
+                      })),
+                    }
+                  : w
+              ),
+            }));
+          }
+        })
+        .catch((err) => console.error("[updateWorkoutPlan] error:", err));
+    }
+  };
+
+  const deleteWorkoutPlan: AppContextValue["deleteWorkoutPlan"] = (
+    workoutId
+  ) => {
+    setState((prev) => ({
+      ...prev,
+      workouts: prev.workouts.filter((w) => w.id !== workoutId),
+    }));
+
+    if (!isDemoMode) {
+      fetch(`/api/workouts?id=${encodeURIComponent(workoutId)}`, {
+        method: "DELETE",
+      }).catch((err) => console.error("[deleteWorkoutPlan] error:", err));
+    }
+  };
+
   const assignWorkoutToStudent = (templateId: string, studentId: string) => {
     const template = state.workouts.find((w) => w.id === templateId);
     if (!template) return;
@@ -3292,6 +3379,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         addExerciseToLibrary,
         addAssessment,
         addWorkoutPlan,
+        updateWorkoutPlan,
+        deleteWorkoutPlan,
         assignWorkoutToStudent,
         logWorkoutCompleted,
         addNutritionPlan,

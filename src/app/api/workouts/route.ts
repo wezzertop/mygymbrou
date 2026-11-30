@@ -500,9 +500,13 @@ export async function POST(request: Request) {
             sort_order: Number(ex.sort_order ?? exIdx + 1),
             name: ex.name?.trim() || "Ejercicio",
             muscle_group: ex.muscle_group?.trim() || "General",
-            sets: Number(ex.sets ?? 3) || 3,
+            sets: Number.isFinite(Number(ex.sets))
+              ? Math.max(1, Number(ex.sets))
+              : 3,
             reps: String(ex.reps || "10-12"),
-            rest_seconds: Number(ex.rest_seconds ?? 90) || 90,
+            rest_seconds: Number.isFinite(Number(ex.rest_seconds))
+              ? Math.max(0, Number(ex.rest_seconds))
+              : 90,
             target_weight_or_rpe: ex.target_weight_or_rpe?.trim() || null,
             coach_notes: ex.coach_notes?.trim() || null,
             instructions: ex.instructions?.trim() || null,
@@ -651,6 +655,421 @@ export async function POST(request: Request) {
     console.error("[api/workouts POST] error:", err);
     return NextResponse.json(
       { error: "Error al guardar la rutina." },
+      { status: 500 }
+    );
+  }
+}
+
+export async function PUT(request: Request) {
+  try {
+    const adminClient = createAdminSupabaseClient();
+    if (!adminClient) {
+      return NextResponse.json({ mode: "demo", saved: true });
+    }
+
+    const supabase = await createServerSupabaseClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (!user) {
+      return NextResponse.json({ error: "No autenticado." }, { status: 401 });
+    }
+
+    const body = (await request.json()) as {
+      id?: string;
+      title?: string;
+      description?: string;
+      goal?: string;
+      level?: "principiante" | "intermedio" | "avanzado";
+      start_date?: string | null;
+      end_date?: string | null;
+      is_active?: boolean;
+      days?: Array<{
+        day_number?: number;
+        title?: string;
+        focus_area?: string;
+        assigned_weekdays?: number[];
+        estimated_minutes?: number;
+        exercises?: Array<{
+          exercise_library_id?: string;
+          sort_order?: number;
+          name?: string;
+          muscle_group?: string;
+          sets?: number;
+          reps?: string;
+          rest_seconds?: number;
+          target_weight_or_rpe?: string;
+          coach_notes?: string;
+          instructions?: string;
+          primary_muscles?: string[];
+          secondary_muscles?: string[];
+          demo_url?: string;
+          media_url?: string;
+          media_type?: string;
+          frames?: {
+            female?: Array<{ image_url?: string }>;
+            male?: Array<{ image_url?: string }>;
+          };
+        }>;
+      }>;
+    };
+
+    const workoutId = asUuidOrNull(body.id);
+    if (!workoutId) {
+      return NextResponse.json(
+        { error: "ID de rutina inválido." },
+        { status: 400 }
+      );
+    }
+
+    // Solo el creador de la rutina (coach_id === user.id) puede editarla.
+    // Esto garantiza que un alumno solo pueda editar sus propias rutinas personales
+    // y nunca modificar rutinas asignadas por su coach.
+    const { data: existing, error: fetchErr } = await adminClient
+      .from("workouts")
+      .select("*")
+      .eq("id", workoutId)
+      .eq("coach_id", user.id)
+      .maybeSingle();
+
+    if (fetchErr || !existing) {
+      return NextResponse.json(
+        { error: "Rutina no encontrada o sin permisos para editarla." },
+        { status: 404 }
+      );
+    }
+
+    const title = body.title?.trim() || String(existing.title || "Mi Rutina");
+    const cleanDesc = body.description?.trim() || null;
+    const startDate = asIsoDateOrNull(body.start_date);
+    const endDate = asIsoDateOrNull(body.end_date);
+    const isActive = body.is_active !== false;
+
+    const baseUpdatePayload = {
+      title,
+      description: cleanDesc,
+      goal: body.goal?.trim() || null,
+      level:
+        body.level === "principiante" || body.level === "avanzado"
+          ? body.level
+          : "intermedio",
+      is_active: isActive,
+      updated_at: new Date().toISOString(),
+    };
+
+    let updatedWorkout: Record<string, unknown> | null = null;
+    const { data: withDates, error: updErr } = await adminClient
+      .from("workouts")
+      .update({
+        ...baseUpdatePayload,
+        start_date: startDate,
+        end_date: endDate,
+      })
+      .eq("id", workoutId)
+      .select("*")
+      .single();
+
+    if (updErr) {
+      const { data: fbUpd, error: fbErr } = await adminClient
+        .from("workouts")
+        .update({
+          ...baseUpdatePayload,
+          description: embedRangeInDescription(cleanDesc, startDate, endDate),
+        })
+        .eq("id", workoutId)
+        .select("*")
+        .single();
+      if (fbErr || !fbUpd) {
+        return NextResponse.json(
+          { error: fbErr?.message || "No se pudo actualizar la rutina." },
+          { status: 400 }
+        );
+      }
+      updatedWorkout = fbUpd as Record<string, unknown>;
+    } else {
+      updatedWorkout = withDates as Record<string, unknown>;
+    }
+
+    // Reemplazar días y ejercicios de la rutina actualizada
+    const { data: oldDays } = await adminClient
+      .from("workout_days")
+      .select("id")
+      .eq("workout_id", workoutId);
+    const oldDayIds = (oldDays || []).map((d) => String(d.id));
+    if (oldDayIds.length > 0) {
+      await adminClient
+        .from("workout_exercises")
+        .delete()
+        .in("workout_day_id", oldDayIds);
+      await adminClient
+        .from("workout_days")
+        .delete()
+        .eq("workout_id", workoutId);
+    }
+
+    const createdDays: WorkoutDay[] = [];
+    const inputDays = Array.isArray(body.days) ? body.days : [];
+
+    for (let idx = 0; idx < inputDays.length; idx++) {
+      const d = inputDays[idx];
+      const { data: insertedDay, error: dayErr } = await adminClient
+        .from("workout_days")
+        .insert({
+          workout_id: workoutId,
+          day_number: Number(d.day_number ?? idx + 1),
+          title: d.title?.trim() || `Día ${idx + 1}`,
+          focus_area: d.focus_area?.trim() || null,
+          assigned_weekdays:
+            Array.isArray(d.assigned_weekdays) && d.assigned_weekdays.length > 0
+              ? d.assigned_weekdays
+              : [1, 3, 5],
+          estimated_minutes: Number(d.estimated_minutes ?? 60) || 60,
+        })
+        .select("*")
+        .single();
+
+      if (dayErr || !insertedDay) {
+        console.error("[api/workouts PUT] day insert error:", dayErr);
+        continue;
+      }
+
+      const inputExercises = Array.isArray(d.exercises) ? d.exercises : [];
+      let savedExercises: WorkoutExercise[] = [];
+
+      if (inputExercises.length > 0) {
+        const exPayloads = inputExercises.map((ex, exIdx) => {
+          const frameList = ex.frames?.female?.length
+            ? ex.frames.female
+            : ex.frames?.male || [];
+          const resolvedMediaUrl =
+            ex.media_url?.trim() || frameList[0]?.image_url?.trim() || null;
+          const resolvedDemoUrl =
+            ex.demo_url?.trim() || frameList[1]?.image_url?.trim() || null;
+
+          return {
+            workout_day_id: insertedDay.id,
+            exercise_library_id: asUuidOrNull(ex.exercise_library_id),
+            sort_order: Number(ex.sort_order ?? exIdx + 1),
+            name: ex.name?.trim() || "Ejercicio",
+            muscle_group: ex.muscle_group?.trim() || "General",
+            sets: Number.isFinite(Number(ex.sets))
+              ? Math.max(1, Number(ex.sets))
+              : 3,
+            reps: String(ex.reps || "10-12"),
+            rest_seconds: Number.isFinite(Number(ex.rest_seconds))
+              ? Math.max(0, Number(ex.rest_seconds))
+              : 90,
+            target_weight_or_rpe: ex.target_weight_or_rpe?.trim() || null,
+            coach_notes: ex.coach_notes?.trim() || null,
+            instructions: ex.instructions?.trim() || null,
+            primary_muscles: Array.isArray(ex.primary_muscles)
+              ? ex.primary_muscles
+              : [],
+            secondary_muscles: Array.isArray(ex.secondary_muscles)
+              ? ex.secondary_muscles
+              : [],
+            demo_url: resolvedDemoUrl,
+            media_url: resolvedMediaUrl,
+            media_type: sanitizeDbMediaType(ex.media_type),
+          };
+        });
+
+        let insertedExs: Record<string, unknown>[] | null = null;
+        const { data: exWithMeta, error: exErr } = await adminClient
+          .from("workout_exercises")
+          .insert(exPayloads)
+          .select("*");
+
+        if (exErr) {
+          const legacyPayloads = exPayloads.map(
+            ({
+              instructions: _i,
+              primary_muscles: _p,
+              secondary_muscles: _s,
+              ...rest
+            }) => rest
+          );
+          const { data: legacyExs, error: legacyErr } = await adminClient
+            .from("workout_exercises")
+            .insert(legacyPayloads)
+            .select("*");
+          if (!legacyErr) {
+            insertedExs = (legacyExs || []) as Record<string, unknown>[];
+          }
+        } else {
+          insertedExs = (exWithMeta || []) as Record<string, unknown>[];
+        }
+
+        if (insertedExs) {
+          savedExercises = insertedExs.map((row) => {
+            const mediaUrl = row.media_url ? String(row.media_url) : undefined;
+            const demoUrl = row.demo_url ? String(row.demo_url) : undefined;
+            const reconstructedFrames = reconstructFramesFromMediaUrls(
+              mediaUrl,
+              demoUrl
+            );
+            return {
+              id: String(row.id),
+              workout_day_id: String(row.workout_day_id),
+              exercise_library_id: row.exercise_library_id
+                ? String(row.exercise_library_id)
+                : undefined,
+              sort_order: Number(row.sort_order ?? 1),
+              name: String(row.name),
+              muscle_group: String(row.muscle_group),
+              sets: Number(row.sets ?? 3),
+              reps: String(row.reps || "10-12"),
+              rest_seconds: Number(row.rest_seconds ?? 90),
+              target_weight_or_rpe: row.target_weight_or_rpe
+                ? String(row.target_weight_or_rpe)
+                : undefined,
+              coach_notes: row.coach_notes ? String(row.coach_notes) : undefined,
+              instructions: row.instructions
+                ? String(row.instructions)
+                : undefined,
+              primary_muscles: Array.isArray(row.primary_muscles)
+                ? (row.primary_muscles as string[])
+                : undefined,
+              secondary_muscles: Array.isArray(row.secondary_muscles)
+                ? (row.secondary_muscles as string[])
+                : undefined,
+              demo_url: demoUrl,
+              media_url: mediaUrl,
+              media_type: reconstructedFrames
+                ? "sequence"
+                : sanitizeDbMediaType(
+                    row.media_type ? String(row.media_type) : undefined
+                  ),
+              frames: reconstructedFrames,
+              frame_interval_ms: reconstructedFrames ? 850 : undefined,
+            };
+          });
+        }
+      }
+
+      createdDays.push({
+        id: String(insertedDay.id),
+        workout_id: workoutId,
+        day_number: Number(insertedDay.day_number),
+        title: String(insertedDay.title),
+        focus_area: insertedDay.focus_area
+          ? String(insertedDay.focus_area)
+          : undefined,
+        assigned_weekdays: Array.isArray(insertedDay.assigned_weekdays)
+          ? (insertedDay.assigned_weekdays as number[])
+          : [1, 3, 5],
+        estimated_minutes: insertedDay.estimated_minutes
+          ? Number(insertedDay.estimated_minutes)
+          : 60,
+        exercises: savedExercises,
+      });
+    }
+
+    const workout: WorkoutPlan = {
+      id: String(updatedWorkout.id),
+      coach_id: String(updatedWorkout.coach_id),
+      student_id: updatedWorkout.student_id
+        ? String(updatedWorkout.student_id)
+        : null,
+      is_template: Boolean(updatedWorkout.is_template),
+      title: String(updatedWorkout.title),
+      description: cleanDesc || undefined,
+      goal: updatedWorkout.goal ? String(updatedWorkout.goal) : undefined,
+      level:
+        updatedWorkout.level === "principiante" ||
+        updatedWorkout.level === "avanzado"
+          ? updatedWorkout.level
+          : "intermedio",
+      start_date: startDate,
+      end_date: endDate,
+      is_active: Boolean(updatedWorkout.is_active),
+      days: createdDays,
+      created_at: String(
+        updatedWorkout.created_at || new Date().toISOString()
+      ),
+    };
+
+    return NextResponse.json({ mode: "supabase", workout });
+  } catch (err) {
+    console.error("[api/workouts PUT] error:", err);
+    return NextResponse.json(
+      { error: "Error al actualizar la rutina." },
+      { status: 500 }
+    );
+  }
+}
+
+export async function DELETE(request: Request) {
+  try {
+    const adminClient = createAdminSupabaseClient();
+    if (!adminClient) {
+      return NextResponse.json({ mode: "demo", deleted: true });
+    }
+
+    const supabase = await createServerSupabaseClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (!user) {
+      return NextResponse.json({ error: "No autenticado." }, { status: 401 });
+    }
+
+    const { searchParams } = new URL(request.url);
+    const workoutId = asUuidOrNull(searchParams.get("id"));
+    if (!workoutId) {
+      return NextResponse.json(
+        { error: "ID de rutina inválido." },
+        { status: 400 }
+      );
+    }
+
+    const { data: existing } = await adminClient
+      .from("workouts")
+      .select("id")
+      .eq("id", workoutId)
+      .eq("coach_id", user.id)
+      .maybeSingle();
+
+    if (!existing) {
+      return NextResponse.json(
+        { error: "Rutina no encontrada o sin permisos para eliminarla." },
+        { status: 404 }
+      );
+    }
+
+    const { data: oldDays } = await adminClient
+      .from("workout_days")
+      .select("id")
+      .eq("workout_id", workoutId);
+    const oldDayIds = (oldDays || []).map((d) => String(d.id));
+    if (oldDayIds.length > 0) {
+      await adminClient
+        .from("workout_exercises")
+        .delete()
+        .in("workout_day_id", oldDayIds);
+      await adminClient
+        .from("workout_days")
+        .delete()
+        .eq("workout_id", workoutId);
+    }
+
+    const { error: delErr } = await adminClient
+      .from("workouts")
+      .delete()
+      .eq("id", workoutId)
+      .eq("coach_id", user.id);
+
+    if (delErr) {
+      return NextResponse.json({ error: delErr.message }, { status: 400 });
+    }
+
+    return NextResponse.json({ mode: "supabase", deleted: true, id: workoutId });
+  } catch (err) {
+    console.error("[api/workouts DELETE] error:", err);
+    return NextResponse.json(
+      { error: "Error al eliminar la rutina." },
       { status: 500 }
     );
   }
