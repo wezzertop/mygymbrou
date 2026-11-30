@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Dumbbell,
   Plus,
@@ -12,7 +12,10 @@ import {
   X,
 } from "lucide-react";
 import { subscribeFabSuppressed } from "@/components/ui";
-import { openStatusComposer } from "@/lib/status-events";
+import {
+  openStatusComposer,
+  openStudentRoutineBuilder,
+} from "@/lib/status-events";
 
 const STUDENT_FAB_PREFIXES = [
   "/student",
@@ -25,6 +28,7 @@ const STUDENT_FAB_PREFIXES = [
 
 export function StudentQuickActionsFab() {
   const pathname = usePathname();
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [suppressed, setSuppressed] = useState(false);
 
@@ -56,6 +60,22 @@ export function StudentQuickActionsFab() {
       <div className="bottom-above-nav fixed right-4 z-40 flex flex-col items-end gap-2 lg:bottom-8 lg:right-8">
         {open && (
           <div className="flex flex-col items-end gap-2 pb-1">
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false);
+                if (pathname === "/student/workouts") {
+                  openStudentRoutineBuilder();
+                } else {
+                  router.push("/student/workouts?create=1");
+                }
+              }}
+              className="flex h-10 items-center gap-2.5 rounded-full border border-emerald-400/60 bg-emerald-500 px-4 text-xs font-bold text-zinc-950 shadow-xl transition hover:bg-emerald-400"
+            >
+              <Plus className="h-4 w-4 shrink-0 stroke-[2.5]" />
+              <span className="whitespace-nowrap">Crear rutina</span>
+            </button>
+
             <button
               type="button"
               onClick={() => {

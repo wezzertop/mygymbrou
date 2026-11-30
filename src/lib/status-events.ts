@@ -28,3 +28,19 @@ export function openStatusManager() {
 export function openStatusViewer(authorId: string) {
   emit({ type: "open_viewer", authorId });
 }
+
+type RoutineBuilderListener = () => void;
+const routineBuilderListeners = new Set<RoutineBuilderListener>();
+
+export function subscribeStudentRoutineBuilder(
+  listener: RoutineBuilderListener
+): () => void {
+  routineBuilderListeners.add(listener);
+  return () => {
+    routineBuilderListeners.delete(listener);
+  };
+}
+
+export function openStudentRoutineBuilder() {
+  routineBuilderListeners.forEach((fn) => fn());
+}

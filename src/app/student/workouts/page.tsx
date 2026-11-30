@@ -20,12 +20,14 @@ import {
   Link2,
   Lock,
   MessageCircle,
+  MoreHorizontal,
   Pause,
   Pencil,
   Play,
   Plus,
   Repeat,
   RotateCcw,
+  Share2,
   Sparkles,
   Target,
   Timer,
@@ -33,6 +35,7 @@ import {
   Trophy,
   UserCheck,
   Users,
+  X,
   Zap,
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
@@ -40,6 +43,7 @@ import { NonIntrusiveAdBanner } from "@/components/NonIntrusiveAdBanner";
 import { ExerciseVisualDemo } from "@/components/ExerciseVisualDemo";
 import { StudentPersonalPlanBuilderModal } from "@/components/StudentPersonalPlanBuilderModal";
 import { loadLiveExerciseCatalog } from "@/lib/live-exercise-catalog";
+import { subscribeStudentRoutineBuilder } from "@/lib/status-events";
 import { ExerciseLibraryItem, WorkoutPlan } from "@/types/database";
 import {
   buildFriendlyShareSummary,
@@ -47,7 +51,7 @@ import {
   buildWhatsAppShareUrl,
   exportStudentPdf,
 } from "@/lib/pdf-export";
-import { Button, IconButton } from "@/components/ui";
+import { Button, IconButton, useHideCoachFab } from "@/components/ui";
 
 const WEEKDAY_LABELS: Record<number, string> = {
   1: "Lun",
@@ -67,27 +71,28 @@ const LEVEL_LABELS: Record<WorkoutPlan["level"], string> = {
   avanzado: "Avanzado",
 };
 
-function formatShortEsDate(iso?: string | null): string | null {
+function formatCompactEsDate(iso?: string | null): string | null {
   if (!iso) return null;
   const d = new Date(`${iso}T12:00:00`);
   if (Number.isNaN(d.getTime())) return iso;
+  const currentYear = new Date().getFullYear();
   return d.toLocaleDateString("es-MX", {
     day: "numeric",
     month: "short",
-    year: "numeric",
+    ...(d.getFullYear() !== currentYear ? { year: "2-digit" } : {}),
   });
 }
 
-function formatValidityLabel(
+function formatCompactValidity(
   startDate?: string | null,
   endDate?: string | null
 ): string {
-  const start = formatShortEsDate(startDate);
-  const end = formatShortEsDate(endDate);
+  const start = formatCompactEsDate(startDate);
+  const end = formatCompactEsDate(endDate);
   if (start && end) return `${start} – ${end}`;
-  if (start) return `Desde ${start} · Sin fecha fin`;
+  if (start) return `Desde ${start}`;
   if (end) return `Hasta ${end}`;
-  return "Vigente · Sin fecha límite";
+  return "Sin fecha límite";
 }
 
 function formatWeekdays(weekdays?: number[]): string[] {
@@ -99,14 +104,10 @@ function formatWeekdays(weekdays?: number[]): string[] {
     .filter(Boolean);
 }
 
-function getAllRoutineWeekdays(plan: WorkoutPlan): string[] {
-  const all = plan.days.flatMap((d) => d.assigned_weekdays || []);
-  return formatWeekdays(all);
-}
-
 function StudentWorkoutsContent() {
   const searchParams = useSearchParams();
   const initialDay = Number(searchParams.get("day") || "0");
+  const shouldOpenCreate = searchParams.get("create") === "1";
 
   const {
     coachProfile,
@@ -136,7 +137,25 @@ function StudentWorkoutsContent() {
   const [editingPersonalPlan, setEditingPersonalPlan] =
     useState<WorkoutPlan | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [mobileActionsOpen, setMobileActionsOpen] = useState(false);
+  useHideCoachFab(mobileActionsOpen);
+  const [notesExpanded, setNotesExpanded] = useState(false);
   const [liveCatalog, setLiveCatalog] = useState<ExerciseLibraryItem[]>([]);
+
+  // Open personal routine builder from FAB event or ?create=1
+  useEffect(() => {
+    if (shouldOpenCreate) {
+      setEditingPersonalPlan(null);
+      setPlanBuilderOpen(true);
+    }
+  }, [shouldOpenCreate]);
+
+  useEffect(() => {
+    return subscribeStudentRoutineBuilder(() => {
+      setEditingPersonalPlan(null);
+      setPlanBuilderOpen(true);
+    });
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -218,7 +237,6 @@ function StudentWorkoutsContent() {
     [workouts, studentProfile.id]
   );
 
-  // Resolve coach display name/brand for any coach_id
   const resolveCoachOrigin = (coachId: string) => {
     const relMatch = students.find(
       (s) => s.coach_id === coachId && s.student_id === studentProfile.id
@@ -289,8 +307,9 @@ function StudentWorkoutsContent() {
   >({});
   const [completedToast, setCompletedToast] = useState(false);
 
-  // Clamp selectedDayIdx when switching routines
+  // Reset collapsible notes & clamp day index when switching routines
   useEffect(() => {
+    setNotesExpanded(false);
     if (!activeWorkout) {
       setSelectedDayIdx(0);
       return;
@@ -298,7 +317,7 @@ function StudentWorkoutsContent() {
     if (selectedDayIdx >= activeWorkout.days.length) {
       setSelectedDayIdx(0);
     }
-  }, [activeWorkout, selectedDayIdx]);
+  }, [activeWorkout?.id]);
 
   // Per-set daily tracker (persisted in localStorage by date)
   const nowLocalInit = new Date();
@@ -378,14 +397,17 @@ function StudentWorkoutsContent() {
     setPlanSource(next);
     setSelectedDayIdx(0);
     setConfirmDeleteId(null);
+    setMobileActionsOpen(false);
   };
 
   const openCreatePersonalModal = () => {
+    setMobileActionsOpen(false);
     setEditingPersonalPlan(null);
     setPlanBuilderOpen(true);
   };
 
   const openEditPersonalModal = (plan: WorkoutPlan) => {
+    setMobileActionsOpen(false);
     setEditingPersonalPlan(plan);
     setPlanBuilderOpen(true);
   };
@@ -409,6 +431,7 @@ function StudentWorkoutsContent() {
   const handleDeletePersonalPlan = (workoutId: string) => {
     deleteWorkoutPlan(workoutId);
     setConfirmDeleteId(null);
+    setMobileActionsOpen(false);
     setSelectedPersonalWorkoutId("");
     setSelectedDayIdx(0);
   };
@@ -456,6 +479,7 @@ function StudentWorkoutsContent() {
   };
 
   const handleDownloadWorkoutPdf = async (workout: WorkoutPlan) => {
+    setMobileActionsOpen(false);
     setExportingPdf(true);
     try {
       await exportStudentPdf(buildStudentPdfPayload(workout));
@@ -465,6 +489,7 @@ function StudentWorkoutsContent() {
   };
 
   const handleShareWorkoutWhatsApp = (workout: WorkoutPlan) => {
+    setMobileActionsOpen(false);
     const payload = buildStudentPdfPayload(workout);
     const summary = buildFriendlyShareSummary(payload);
     window.open(
@@ -472,6 +497,12 @@ function StudentWorkoutsContent() {
       "_blank",
       "noopener,noreferrer"
     );
+  };
+
+  const handleCopyPublicLink = (workout: WorkoutPlan) => {
+    navigator.clipboard?.writeText(buildPublicRoutineUrl(workout.id));
+    setCopiedLink(true);
+    setTimeout(() => setCopiedLink(false), 2500);
   };
 
   const currentDay = activeWorkout
@@ -525,23 +556,28 @@ function StudentWorkoutsContent() {
       ? resolveCoachOrigin(activeWorkout.coach_id)
       : null;
 
+  const descriptionText = activeWorkout?.description?.trim() || "";
+  const isLongDescription =
+    descriptionText.length > 105 || descriptionText.includes("\n");
+
   return (
-    <div className="space-y-5 pb-28">
-      {/* 1. Top Header & Clear Routine Source Switcher (Coach vs. Mis Rutinas) */}
+    <div className="space-y-4 pb-28">
+      {/* 1. Clean Top Header & Routine Source Switcher */}
       <div className="space-y-3">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">
-              {hasLinkedCoach
-                ? "Entrenamiento · Coach y Rutinas Propias"
-                : "Entrenamiento Independiente"}
-            </span>
-            <h1 className="text-xl font-bold tracking-tight text-white sm:text-2xl">
-              Mis Rutinas de Entrenamiento
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="text-lg font-bold tracking-tight text-white sm:text-2xl">
+              Rutinas
             </h1>
+            <p className="hidden text-xs text-zinc-400 sm:block">
+              {hasLinkedCoach
+                ? "Alterna entre las rutinas de tu coach y tus rutinas propias."
+                : "Entrena con tus rutinas personales o vincula un coach cuando quieras."}
+            </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          {/* Desktop-only quick create / find coach actions (on mobile lives inside FAB +) */}
+          <div className="hidden items-center gap-2 sm:flex">
             <Button
               variant="emerald"
               size="sm"
@@ -562,25 +598,25 @@ function StudentWorkoutsContent() {
           </div>
         </div>
 
-        {/* Prominent Segmented Switcher */}
+        {/* Clean Segmented Switcher */}
         <div
           role="tablist"
           aria-label="Origen de rutina"
-          className="grid grid-cols-2 gap-1.5 rounded-2xl border border-white/10 bg-[#0e0f12] p-1.5"
+          className="grid grid-cols-2 gap-1 rounded-xl border border-white/10 bg-[#0e0f12] p-1"
         >
           <button
             type="button"
             role="tab"
             aria-selected={planSource === "coach"}
             onClick={() => handleSwitchSource("coach")}
-            className={`flex min-h-[42px] items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-bold transition ${
+            className={`flex h-9 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-bold transition ${
               planSource === "coach"
                 ? "bg-emerald-500 text-zinc-950 shadow-sm"
                 : "text-zinc-400 hover:bg-white/[0.04] hover:text-white"
             }`}
           >
-            <UserCheck className="h-4 w-4 shrink-0" />
-            <span className="truncate">Rutinas del Coach</span>
+            <UserCheck className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">Del Coach</span>
             <span
               className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold tabular-nums ${
                 planSource === "coach"
@@ -597,13 +633,13 @@ function StudentWorkoutsContent() {
             role="tab"
             aria-selected={planSource === "personal"}
             onClick={() => handleSwitchSource("personal")}
-            className={`flex min-h-[42px] items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-bold transition ${
+            className={`flex h-9 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-bold transition ${
               planSource === "personal"
                 ? "bg-emerald-500 text-zinc-950 shadow-sm"
                 : "text-zinc-400 hover:bg-white/[0.04] hover:text-white"
             }`}
           >
-            <Sparkles className="h-4 w-4 shrink-0" />
+            <Sparkles className="h-3.5 w-3.5 shrink-0" />
             <span className="truncate">Mis Rutinas</span>
             <span
               className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold tabular-nums ${
@@ -617,13 +653,12 @@ function StudentWorkoutsContent() {
           </button>
         </div>
 
-        {/* Multi-routine picker for Coach routines */}
+        {/* Clean, minimal carousel for multiple Coach routines */}
         {planSource === "coach" && coachAssignedWorkouts.length > 1 && (
-          <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
+          <div className="no-scrollbar flex gap-2 overflow-x-auto pb-0.5">
             {coachAssignedWorkouts.map((w) => {
               const selected = activeCoachWorkout?.id === w.id;
               const origin = resolveCoachOrigin(w.coach_id);
-              const wDays = getAllRoutineWeekdays(w);
               return (
                 <button
                   key={w.id}
@@ -632,28 +667,25 @@ function StudentWorkoutsContent() {
                     setSelectedCoachWorkoutId(w.id);
                     setSelectedDayIdx(0);
                   }}
-                  className={`flex min-w-[220px] shrink-0 flex-col gap-1 rounded-xl border p-3 text-left transition ${
+                  className={`flex min-w-[185px] max-w-[230px] shrink-0 flex-col gap-0.5 rounded-xl border px-3 py-2 text-left transition ${
                     selected
                       ? "border-emerald-500/60 bg-emerald-500/10"
                       : "border-white/[0.08] bg-[#0e0f12] hover:border-white/20"
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="truncate text-[10px] font-semibold uppercase tracking-wider text-emerald-400">
+                    <span className="truncate text-[10px] font-semibold text-emerald-400">
                       {origin.brand || origin.name}
                     </span>
                     {w.is_active && (
-                      <span className="shrink-0 rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-[9px] font-bold text-emerald-300">
-                        Activa
-                      </span>
+                      <span
+                        title="Rutina activa"
+                        className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400"
+                      />
                     )}
                   </div>
                   <p className="truncate text-xs font-bold text-white">
                     {w.title}
-                  </p>
-                  <p className="truncate text-[10px] text-zinc-400">
-                    {formatValidityLabel(w.start_date, w.end_date)}
-                    {wDays.length > 0 ? ` · ${wDays.join(", ")}` : ""}
                   </p>
                 </button>
               );
@@ -661,12 +693,11 @@ function StudentWorkoutsContent() {
           </div>
         )}
 
-        {/* Multi-routine picker for Personal routines */}
+        {/* Clean, minimal carousel for multiple Personal routines */}
         {planSource === "personal" && personalWorkouts.length > 1 && (
-          <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
+          <div className="no-scrollbar flex gap-2 overflow-x-auto pb-0.5">
             {personalWorkouts.map((w) => {
               const selected = activePersonalWorkout?.id === w.id;
-              const wDays = getAllRoutineWeekdays(w);
               return (
                 <button
                   key={w.id}
@@ -676,26 +707,17 @@ function StudentWorkoutsContent() {
                     setSelectedDayIdx(0);
                     setConfirmDeleteId(null);
                   }}
-                  className={`flex min-w-[200px] shrink-0 flex-col gap-1 rounded-xl border p-3 text-left transition ${
+                  className={`flex min-w-[175px] max-w-[220px] shrink-0 flex-col gap-0.5 rounded-xl border px-3 py-2 text-left transition ${
                     selected
                       ? "border-emerald-500/60 bg-emerald-500/10"
                       : "border-white/[0.08] bg-[#0e0f12] hover:border-white/20"
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[10px] font-semibold uppercase tracking-wider text-emerald-400">
-                      Creada por mí
-                    </span>
-                    <span className="text-[10px] text-zinc-400">
-                      {w.days.length} {w.days.length === 1 ? "día" : "días"}
-                    </span>
-                  </div>
+                  <span className="text-[10px] font-semibold text-zinc-400">
+                    {w.days.length} {w.days.length === 1 ? "día" : "días"}
+                  </span>
                   <p className="truncate text-xs font-bold text-white">
                     {w.title}
-                  </p>
-                  <p className="truncate text-[10px] text-zinc-400">
-                    {w.goal || "Entrenamiento personal"}
-                    {wDays.length > 0 ? ` · ${wDays.join(", ")}` : ""}
                   </p>
                 </button>
               );
@@ -706,47 +728,45 @@ function StudentWorkoutsContent() {
 
       {/* Smart Access Control: only locks Coach routines tab if coach plan excludes workouts */}
       {planSource === "coach" && coachWorkoutsLockedByPlan && activePlan ? (
-        <div className="rounded-2xl border border-white/[0.08] bg-[#0e0f12] p-7 text-center shadow-2xl">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-xl bg-amber-500/15 text-amber-400">
-            <Lock className="h-7 w-7" />
+        <div className="rounded-xl border border-white/[0.08] bg-[#0e0f12] p-6 text-center shadow-2xl">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-amber-500/15 text-amber-400">
+            <Lock className="h-6 w-6" />
           </div>
-          <span className="mt-4 inline-block rounded-full bg-amber-500/15 px-3 py-1 text-[11px] font-bold text-amber-300">
-            Tu plan con tu coach: {activePlan.name} (Solo Nutrición)
+          <span className="mt-3 inline-block rounded-full bg-amber-500/15 px-3 py-1 text-[11px] font-bold text-amber-300">
+            Plan actual: {activePlan.name} (Solo Nutrición)
           </span>
-          <h2 className="mt-3 text-xl font-extrabold text-white">
-            Desbloquea Rutinas Asignadas por tu Coach
+          <h2 className="mt-2.5 text-lg font-extrabold text-white">
+            Desbloquea Rutinas de tu Coach
           </h2>
-          <p className="mx-auto mt-2 max-w-md text-xs leading-relaxed text-zinc-300">
-            El módulo de rutinas personalizadas de tu entrenador pertenece a un
-            plan superior. Mientras tanto, puedes crear y entrenar tus propias
-            rutinas en <strong>Mis Rutinas</strong>.
+          <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-zinc-400">
+            Mientras actualizas tu plan, puedes crear y entrenar tus propias
+            rutinas en <strong className="text-white">Mis Rutinas</strong>.
           </p>
-          <div className="mt-6 flex flex-wrap justify-center gap-2.5">
+          <div className="mt-5 flex flex-wrap justify-center gap-2">
             <Link
               href="/student/subscription"
-              className="inline-flex h-10 items-center justify-center rounded-xl bg-emerald-500 px-5 text-xs font-bold text-zinc-950 transition hover:bg-emerald-400"
+              className="inline-flex h-10 items-center justify-center rounded-xl bg-emerald-500 px-4 text-xs font-bold text-zinc-950 transition hover:bg-emerald-400"
             >
-              Ver Planes y Solicitar Actualización
+              Ver Planes
             </Link>
             <Button
               variant="secondary"
               size="md"
               onClick={() => handleSwitchSource("personal")}
             >
-              <Sparkles className="h-4 w-4 text-emerald-400" />
               Ir a Mis Rutinas
             </Button>
           </div>
         </div>
       ) : !activeWorkout || !currentDay ? (
-        /* Clear, helpful Empty States per tab */
+        /* Clear Empty States per tab */
         planSource === "coach" ? (
-          <div className="rounded-2xl border border-white/[0.08] bg-[#0e0f12] p-7 text-center">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-400">
+          <div className="rounded-xl border border-white/[0.08] bg-[#0e0f12] p-6 text-center">
+            <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-400">
               {hasLinkedCoach ? (
-                <UserCheck className="h-6 w-6" />
+                <UserCheck className="h-5 w-5" />
               ) : (
-                <Users className="h-6 w-6" />
+                <Users className="h-5 w-5" />
               )}
             </div>
             <h2 className="mt-3 text-base font-bold text-white">
@@ -756,67 +776,49 @@ function StudentWorkoutsContent() {
             </h2>
             <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-zinc-400">
               {hasLinkedCoach
-                ? "Cuando tu entrenador publique tu rutina aparecerá aquí con todas sus indicaciones, series, descansos y notas técnicas. Mientras tanto puedes armar tu propia rutina o revisar tus notificaciones."
-                : "Puedes entrenar a tu ritmo creando tus propias rutinas en Mis Rutinas, o vincular un coach del directorio cuando lo desees."}
+                ? "Cuando tu entrenador publique tu rutina aparecerá aquí con todas sus indicaciones. Mientras tanto puedes armar tu propia rutina."
+                : "Entrena a tu ritmo creando tu propia rutina o vincula un coach del directorio cuando lo desees."}
             </p>
-            <div className="mt-5 flex flex-wrap justify-center gap-2.5">
+            <div className="mt-5 flex flex-wrap justify-center gap-2">
               <Button
                 variant="emerald"
                 size="md"
                 onClick={openCreatePersonalModal}
               >
                 <Plus className="h-4 w-4" />
-                Crear mi propia rutina
+                Crear mi rutina
               </Button>
               {hasLinkedCoach ? (
-                <>
-                  <Link
-                    href="/student/notifications"
-                    className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.04] px-4 text-xs font-semibold text-white transition hover:border-white/30"
-                  >
-                    <Bell className="h-3.5 w-3.5 text-emerald-400" />
-                    Ver notificaciones
-                  </Link>
-                  <Link
-                    href="/student/coaches"
-                    className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.04] px-4 text-xs font-semibold text-zinc-200 transition hover:border-white/30"
-                  >
-                    Ver vinculación
-                  </Link>
-                </>
+                <Link
+                  href="/student/notifications"
+                  className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.04] px-4 text-xs font-semibold text-white transition hover:border-white/30"
+                >
+                  <Bell className="h-3.5 w-3.5 text-emerald-400" />
+                  Notificaciones
+                </Link>
               ) : (
-                <>
-                  <Button
-                    variant="secondary"
-                    size="md"
-                    onClick={() => handleSwitchSource("personal")}
-                  >
-                    Ver Mis Rutinas
-                  </Button>
-                  <Link
-                    href="/student/coaches"
-                    className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.04] px-4 text-xs font-semibold text-white transition hover:border-white/30"
-                  >
-                    Explorar Coaches
-                  </Link>
-                </>
+                <Link
+                  href="/student/coaches"
+                  className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.04] px-4 text-xs font-semibold text-white transition hover:border-white/30"
+                >
+                  Explorar Coaches
+                </Link>
               )}
             </div>
           </div>
         ) : (
-          <div className="rounded-2xl border border-white/[0.08] bg-[#0e0f12] p-7 text-center">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-400">
-              <Dumbbell className="h-6 w-6" />
+          <div className="rounded-xl border border-white/[0.08] bg-[#0e0f12] p-6 text-center">
+            <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-400">
+              <Dumbbell className="h-5 w-5" />
             </div>
             <h2 className="mt-3 text-base font-bold text-white">
               Crea tu propia rutina personalizada
             </h2>
             <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-zinc-400">
-              Elige ejercicios del catálogo visual usando nombres reales de
-              gimnasio, organiza tus días, series, descansos y notas. Tus
-              rutinas propias se guardan aparte de las de tu coach.
+              Elige ejercicios del catálogo visual, define tus días, series,
+              descansos y notas. Se guardan aparte de las rutinas de tu coach.
             </p>
-            <div className="mt-5 flex flex-wrap justify-center gap-2.5">
+            <div className="mt-5 flex flex-wrap justify-center gap-2">
               <Button
                 variant="emerald"
                 size="md"
@@ -840,47 +842,55 @@ function StudentWorkoutsContent() {
       ) : (
         /* Active Routine View */
         <>
-          {/* 2. Structured Routine Header Card + Standardized Action Bar */}
-          <div className="space-y-4 rounded-2xl border border-white/[0.08] bg-[#0e0f12] p-4 sm:p-5">
-            <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
-              <div className="min-w-0 space-y-1.5">
-                <div className="flex flex-wrap items-center gap-1.5">
+          {/* 2. Compact Routine Summary Card (No 4-box clutter, clean single menu on mobile) */}
+          <div className="space-y-3 rounded-xl border border-white/[0.08] bg-[#0e0f12] p-3.5 sm:p-4">
+            <div className="flex items-start justify-between gap-2.5">
+              <div className="min-w-0 flex-1 space-y-1">
+                <div className="flex items-center gap-1.5">
                   <span
-                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
-                      isPersonalActive
-                        ? "bg-cyan-500/15 text-cyan-300"
-                        : "bg-emerald-500/15 text-emerald-300"
+                    className={`inline-flex items-center gap-1 text-[11px] font-semibold ${
+                      isPersonalActive ? "text-cyan-300" : "text-emerald-400"
                     }`}
                   >
                     {isPersonalActive ? (
                       <>
-                        <Sparkles className="h-3 w-3" />
-                        Creada por mí
+                        <Sparkles className="h-3 w-3 shrink-0" />
+                        Rutina propia
                       </>
                     ) : (
                       <>
-                        <Award className="h-3 w-3" />
-                        Coach: {activeCoachOrigin?.name}
-                        {activeCoachOrigin?.brand
-                          ? ` · ${activeCoachOrigin.brand}`
-                          : ""}
+                        <Award className="h-3 w-3 shrink-0" />
+                        <span className="truncate">
+                          {activeCoachOrigin?.name}
+                          {activeCoachOrigin?.brand
+                            ? ` · ${activeCoachOrigin.brand}`
+                            : ""}
+                        </span>
                       </>
                     )}
                   </span>
-                  {activeWorkout.is_active && (
-                    <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
-                      Plan activo
-                    </span>
-                  )}
                 </div>
 
-                <h2 className="text-lg font-extrabold tracking-tight text-white sm:text-xl">
+                <h2 className="text-base font-extrabold leading-snug tracking-tight text-white sm:text-xl">
                   {activeWorkout.title}
                 </h2>
               </div>
 
-              {/* Standardized Actions Bar (Clean proportions on mobile) */}
-              <div className="flex flex-wrap items-center gap-2">
+              {/* Mobile: Single compact Share / Options button */}
+              <div className="flex shrink-0 items-center gap-1.5 sm:hidden">
+                <button
+                  type="button"
+                  onClick={() => setMobileActionsOpen(true)}
+                  aria-label="Compartir y opciones de rutina"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/12 bg-white/[0.05] px-2.5 text-xs font-semibold text-zinc-200 transition hover:border-emerald-500/40 hover:text-white active:scale-95"
+                >
+                  <Share2 className="h-3.5 w-3.5 text-emerald-400" />
+                  <MoreHorizontal className="h-3.5 w-3.5 text-zinc-400" />
+                </button>
+              </div>
+
+              {/* Desktop: Comfortable standardized action buttons */}
+              <div className="hidden shrink-0 flex-wrap items-center gap-2 sm:flex">
                 {isPersonalActive && (
                   <Button
                     variant="secondary"
@@ -914,13 +924,7 @@ function StudentWorkoutsContent() {
                   }
                   variant="secondary"
                   size="icon"
-                  onClick={() => {
-                    navigator.clipboard?.writeText(
-                      buildPublicRoutineUrl(activeWorkout.id)
-                    );
-                    setCopiedLink(true);
-                    setTimeout(() => setCopiedLink(false), 2500);
-                  }}
+                  onClick={() => handleCopyPublicLink(activeWorkout)}
                 >
                   <Link2 className="h-4 w-4 text-emerald-400" />
                 </IconButton>
@@ -943,11 +947,10 @@ function StudentWorkoutsContent() {
 
             {/* Inline delete confirmation for personal routine */}
             {isPersonalActive && confirmDeleteId === activeWorkout.id && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-500/35 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-200">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-500/35 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
                 <span>
-                  ¿Eliminar tu rutina personal{" "}
+                  ¿Eliminar{" "}
                   <strong className="text-white">{activeWorkout.title}</strong>?
-                  Tus rutinas del coach no se verán afectadas.
                 </span>
                 <div className="flex items-center gap-2">
                   <Button
@@ -962,77 +965,85 @@ function StudentWorkoutsContent() {
                     size="sm"
                     onClick={() => handleDeletePersonalPlan(activeWorkout.id)}
                   >
-                    Sí, eliminar
+                    Eliminar
                   </Button>
                 </div>
               </div>
             )}
 
-            {/* Structured Coach / Plan Metadata Grid */}
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              <div className="rounded-xl border border-white/[0.06] bg-[#060607] px-3 py-2">
-                <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
-                  <Target className="h-3 w-3 text-emerald-400" />
-                  Objetivo
-                </p>
-                <p className="mt-0.5 truncate text-xs font-bold text-white">
-                  {activeWorkout.goal || "Entrenamiento integral"}
-                </p>
-              </div>
-
-              <div className="rounded-xl border border-white/[0.06] bg-[#060607] px-3 py-2">
-                <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
-                  <Flame className="h-3 w-3 text-amber-400" />
-                  Nivel
-                </p>
-                <p className="mt-0.5 truncate text-xs font-bold text-white">
-                  {LEVEL_LABELS[activeWorkout.level] || "Intermedio"}
-                </p>
-              </div>
-
-              <div className="rounded-xl border border-white/[0.06] bg-[#060607] px-3 py-2">
-                <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
-                  <CalendarDays className="h-3 w-3 text-cyan-400" />
-                  Vigencia
-                </p>
-                <p className="mt-0.5 truncate text-xs font-bold text-white">
-                  {formatValidityLabel(
-                    activeWorkout.start_date,
-                    activeWorkout.end_date
-                  )}
-                </p>
-              </div>
-
-              <div className="rounded-xl border border-white/[0.06] bg-[#060607] px-3 py-2">
-                <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
-                  <Clock className="h-3 w-3 text-emerald-400" />
-                  Duración del día
-                </p>
-                <p className="mt-0.5 truncate text-xs font-bold text-white">
-                  ~{currentDay.estimated_minutes || 55} min ·{" "}
-                  {currentDay.exercises.length} ejercicios
-                </p>
-              </div>
+            {/* Compact 1-2 line Metadata Summary Bar (no ugly truncations, no 4-box grid) */}
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-white/[0.06] pt-2.5 text-[11px] font-medium text-zinc-300">
+              <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                <Target className="h-3 w-3 shrink-0 text-emerald-400" />
+                {activeWorkout.goal || "Entrenamiento"}
+              </span>
+              <span className="text-zinc-600" aria-hidden="true">
+                ·
+              </span>
+              <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                <Flame className="h-3 w-3 shrink-0 text-amber-400" />
+                {LEVEL_LABELS[activeWorkout.level] || "Intermedio"}
+              </span>
+              <span className="text-zinc-600" aria-hidden="true">
+                ·
+              </span>
+              <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                <CalendarDays className="h-3 w-3 shrink-0 text-cyan-400" />
+                {formatCompactValidity(
+                  activeWorkout.start_date,
+                  activeWorkout.end_date
+                )}
+              </span>
+              <span className="text-zinc-600" aria-hidden="true">
+                ·
+              </span>
+              <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                <Clock className="h-3 w-3 shrink-0 text-emerald-400" />
+                ~{currentDay.estimated_minutes || 55} min ({currentDay.exercises.length}{" "}
+                ej.)
+              </span>
             </div>
 
-            {/* Highlighted General Coach / Plan Instructions Block */}
-            {activeWorkout.description && (
-              <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/[0.07] p-3.5">
-                <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-300">
-                  <ClipboardList className="h-3.5 w-3.5 shrink-0" />
-                  {isPersonalActive
-                    ? "Indicaciones generales de tu rutina"
-                    : "Indicaciones generales del Coach"}
+            {/* Compact, Expandable General Coach Instructions */}
+            {descriptionText && (
+              <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/[0.06] px-3 py-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+                    <ClipboardList className="h-3 w-3 shrink-0" />
+                    {isPersonalActive
+                      ? "Indicaciones de tu rutina"
+                      : "Indicaciones del Coach"}
+                  </span>
+                  {isLongDescription && (
+                    <button
+                      type="button"
+                      onClick={() => setNotesExpanded((v) => !v)}
+                      className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-emerald-400 hover:text-emerald-300 sm:hidden"
+                    >
+                      {notesExpanded ? "Ocultar" : "Ver más"}
+                      {notesExpanded ? (
+                        <ChevronUp className="h-3 w-3" />
+                      ) : (
+                        <ChevronDown className="h-3 w-3" />
+                      )}
+                    </button>
+                  )}
                 </div>
-                <p className="mt-1.5 whitespace-pre-line text-xs leading-relaxed text-zinc-200 sm:text-[13px]">
-                  {activeWorkout.description}
+                <p
+                  className={`mt-1 whitespace-pre-line text-xs leading-relaxed text-zinc-200 ${
+                    !notesExpanded && isLongDescription
+                      ? "line-clamp-2 sm:line-clamp-none"
+                      : ""
+                  }`}
+                >
+                  {descriptionText}
                 </p>
               </div>
             )}
           </div>
 
           {/* Day Selector */}
-          <div className="no-scrollbar flex max-w-full gap-2 overflow-x-auto pb-1">
+          <div className="no-scrollbar flex max-w-full gap-2 overflow-x-auto pb-0.5">
             {activeWorkout.days.map((day, idx) => {
               const dayWeekdays = formatWeekdays(day.assigned_weekdays);
               return (
@@ -1040,7 +1051,7 @@ function StudentWorkoutsContent() {
                   key={day.id}
                   type="button"
                   onClick={() => setSelectedDayIdx(idx)}
-                  className={`shrink-0 rounded-xl px-4 py-2 text-left transition ${
+                  className={`shrink-0 rounded-xl px-3.5 py-2 text-left transition ${
                     idx === selectedDayIdx
                       ? "bg-emerald-500 text-zinc-950 hover:bg-emerald-400"
                       : "border border-white/[0.08] bg-[#0e0f12] text-zinc-300 hover:border-white/20"
@@ -1065,26 +1076,26 @@ function StudentWorkoutsContent() {
             })}
           </div>
 
-          {/* Integrated Rest Timer Bar */}
-          <div className="sticky top-14 z-20 rounded-xl border border-white/[0.08] bg-[#060607]/95 p-3.5 shadow-xl backdrop-blur-md">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-400">
-                  <Timer className="h-5 w-5" />
+          {/* Integrated Compact Rest Timer Bar */}
+          <div className="sticky top-14 z-20 rounded-xl border border-white/[0.08] bg-[#060607]/95 px-3 py-2.5 shadow-xl backdrop-blur-md">
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-400">
+                  <Timer className="h-4 w-4" />
                 </div>
                 <div>
                   <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
-                    Temporizador de Descanso
+                    Descanso
                   </p>
                   <p
-                    className={`flex items-center gap-2 font-mono text-2xl font-black ${
+                    className={`flex items-center gap-2 font-mono text-xl font-black leading-none ${
                       secondsLeft === 0 ? "text-emerald-400" : "text-white"
                     }`}
                   >
                     {formatTime(secondsLeft)}
                     {secondsLeft === 0 && (
-                      <span className="rounded-md bg-emerald-500/20 px-2 py-0.5 font-sans text-[10px] font-bold text-emerald-300">
-                        ¡Siguiente serie!
+                      <span className="rounded-md bg-emerald-500/20 px-1.5 py-0.5 font-sans text-[10px] font-bold text-emerald-300">
+                        ¡Listo!
                       </span>
                     )}
                   </p>
@@ -1097,7 +1108,7 @@ function StudentWorkoutsContent() {
                     key={preset}
                     type="button"
                     onClick={() => startRest(preset)}
-                    className={`min-h-[36px] rounded-lg border px-2.5 py-1.5 text-[11px] font-bold transition active:scale-95 ${
+                    className={`h-8 rounded-lg border px-2 text-[11px] font-bold transition active:scale-95 ${
                       selectedPreset === preset
                         ? "border-emerald-500/50 bg-emerald-500/15 text-emerald-300"
                         : "border-white/15 bg-[#0e0f12] text-zinc-200 hover:border-emerald-500/50"
@@ -1114,12 +1125,12 @@ function StudentWorkoutsContent() {
                       ? "Pausar temporizador"
                       : "Iniciar temporizador"
                   }
-                  className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-500 text-zinc-950 transition hover:bg-emerald-400 active:scale-95"
+                  className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500 text-zinc-950 transition hover:bg-emerald-400 active:scale-95"
                 >
                   {timerRunning ? (
-                    <Pause className="h-4 w-4" />
+                    <Pause className="h-3.5 w-3.5" />
                   ) : (
-                    <Play className="h-4 w-4" />
+                    <Play className="h-3.5 w-3.5" />
                   )}
                 </button>
                 <button
@@ -1129,39 +1140,32 @@ function StudentWorkoutsContent() {
                     setSecondsLeft(selectedPreset);
                   }}
                   aria-label="Reiniciar temporizador"
-                  className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/15 bg-[#0e0f12] text-zinc-300 transition hover:border-slate-500 hover:text-white active:scale-95"
+                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-[#0e0f12] text-zinc-300 transition hover:border-slate-500 hover:text-white active:scale-95"
                 >
-                  <RotateCcw className="h-4 w-4" />
+                  <RotateCcw className="h-3.5 w-3.5" />
                 </button>
               </div>
             </div>
           </div>
 
           {/* Day Header & Progress */}
-          <div className="rounded-xl border border-white/[0.08] bg-[#0e0f12] p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="rounded-xl border border-white/[0.08] bg-[#0e0f12] px-3.5 py-3">
+            <div className="flex items-center justify-between gap-2">
               <div className="min-w-0">
-                <h3 className="text-base font-bold text-white">
+                <h3 className="truncate text-sm font-bold text-white sm:text-base">
                   {currentDay.title}
                 </h3>
-                <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-zinc-400">
-                  <span className="inline-flex items-center gap-1">
-                    <Clock className="h-3.5 w-3.5 text-emerald-400" />
-                    Duración estimada: {currentDay.estimated_minutes || 55} min
-                  </span>
-                  {formatWeekdays(currentDay.assigned_weekdays).length > 0 && (
-                    <span className="inline-flex items-center gap-1 text-zinc-300">
-                      · Días:{" "}
-                      {formatWeekdays(currentDay.assigned_weekdays).join(", ")}
-                    </span>
-                  )}
-                </div>
+                {formatWeekdays(currentDay.assigned_weekdays).length > 0 && (
+                  <p className="mt-0.5 text-[11px] text-zinc-400">
+                    {formatWeekdays(currentDay.assigned_weekdays).join(" · ")}
+                  </p>
+                )}
               </div>
-              <span className="text-sm font-black text-emerald-400">
+              <span className="shrink-0 text-xs font-black tabular-nums text-emerald-400 sm:text-sm">
                 {completedCount}/{currentDay.exercises.length} ({progressPct}%)
               </span>
             </div>
-            <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-white/[0.06]">
+            <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.06]">
               <div
                 className="h-full rounded-full bg-emerald-500 transition-all duration-300"
                 style={{ width: `${progressPct}%` }}
@@ -1170,16 +1174,16 @@ function StudentWorkoutsContent() {
           </div>
 
           {completedToast && (
-            <div className="flex items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/15 p-4 text-xs font-bold text-emerald-300">
-              <Trophy className="h-5 w-5 shrink-0" />
+            <div className="flex items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/15 p-3.5 text-xs font-bold text-emerald-300">
+              <Trophy className="h-4 w-4 shrink-0" />
               {isPersonalActive
                 ? "¡Sesión personal guardada en tu calendario y progreso!"
                 : "¡Rutina guardada en tu calendario y sincronizada con tu Coach!"}
             </div>
           )}
 
-          {/* Exercises List with Direct Visual Animation, Structured Coach Parameters & Expandable Instructions */}
-          <div className="space-y-4">
+          {/* Exercises List */}
+          <div className="space-y-3.5">
             {currentDay.exercises.map((ex, index) => {
               const done = Boolean(completedExercises[ex.id]);
               const showInstr = Boolean(openInstructions[ex.id]);
@@ -1214,13 +1218,13 @@ function StudentWorkoutsContent() {
               return (
                 <div
                   key={ex.id}
-                  className={`overflow-hidden rounded-2xl border p-4 transition ${
+                  className={`overflow-hidden rounded-xl border p-3.5 transition sm:p-4 ${
                     done
                       ? "border-emerald-500/40 bg-emerald-950/20"
                       : "border-white/[0.08] bg-[#0e0f12]/80"
                   }`}
                 >
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-12">
+                  <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-12 sm:gap-4">
                     {/* Visual Looping Anatomical Sequence */}
                     <div className="min-w-0 sm:col-span-5">
                       <ExerciseVisualDemo
@@ -1240,11 +1244,11 @@ function StudentWorkoutsContent() {
 
                     {/* Details + Structured Coach Parameters + Tactile Check */}
                     <div className="flex min-w-0 flex-col justify-between space-y-3 sm:col-span-7">
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0 space-y-1.5">
+                      <div className="flex items-start justify-between gap-2.5">
+                        <div className="min-w-0 space-y-1">
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span className="rounded-md bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-300">
-                              Ejercicio {index + 1} · {ex.muscle_group}
+                              #{index + 1} · {ex.muscle_group}
                             </span>
                             {resolvedEquipment && (
                               <span className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10px] font-semibold text-zinc-300">
@@ -1292,33 +1296,33 @@ function StudentWorkoutsContent() {
                           type="button"
                           onClick={() => toggleExerciseComplete(ex.id)}
                           aria-label={`Marcar ${ex.name} completado`}
-                          className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border-2 transition active:scale-95 ${
+                          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border-2 transition active:scale-95 ${
                             done
                               ? "border-emerald-400 bg-emerald-500 text-zinc-950"
                               : "border-slate-600 bg-[#060607] text-transparent hover:border-emerald-400"
                           }`}
                         >
-                          <Check className="h-6 w-6 stroke-[3]" />
+                          <Check className="h-5 w-5 stroke-[3]" />
                         </button>
                       </div>
 
                       {/* Structured Coach Parameters Grid: Series, Reps/Tiempo, Descanso, Peso/RPE */}
-                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                        <div className="rounded-xl border border-white/[0.06] bg-[#060607] px-2.5 py-2">
+                      <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4 sm:gap-2">
+                        <div className="rounded-lg border border-white/[0.06] bg-[#060607] px-2.5 py-1.5">
                           <span className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
                             Series
                           </span>
-                          <span className="mt-0.5 block text-sm font-extrabold text-white">
+                          <span className="block text-sm font-extrabold text-white">
                             {ex.sets}
                           </span>
                         </div>
 
-                        <div className="rounded-xl border border-white/[0.06] bg-[#060607] px-2.5 py-2">
+                        <div className="rounded-lg border border-white/[0.06] bg-[#060607] px-2.5 py-1.5">
                           <span className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
                             <Repeat className="h-2.5 w-2.5 text-emerald-400" />
-                            Reps / Tiempo
+                            Reps
                           </span>
-                          <span className="mt-0.5 block truncate text-sm font-extrabold text-white">
+                          <span className="block truncate text-sm font-extrabold text-white">
                             {ex.reps}
                           </span>
                         </div>
@@ -1327,26 +1331,26 @@ function StudentWorkoutsContent() {
                           type="button"
                           onClick={() => startRest(ex.rest_seconds)}
                           title="Toca para iniciar el temporizador con este descanso"
-                          className="rounded-xl border border-emerald-500/25 bg-[#060607] px-2.5 py-2 text-left transition hover:border-emerald-400/60 hover:bg-emerald-500/10 active:scale-[0.98]"
+                          className="rounded-lg border border-emerald-500/25 bg-[#060607] px-2.5 py-1.5 text-left transition hover:border-emerald-400/60 hover:bg-emerald-500/10 active:scale-[0.98]"
                         >
                           <span className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-emerald-400">
                             <Clock className="h-2.5 w-2.5" />
                             Descanso
                           </span>
-                          <span className="mt-0.5 block text-sm font-extrabold text-emerald-300">
+                          <span className="block text-sm font-extrabold text-emerald-300">
                             {ex.rest_seconds === 0
                               ? "Sin pausa"
                               : `${ex.rest_seconds}s`}
                           </span>
                         </button>
 
-                        <div className="rounded-xl border border-white/[0.06] bg-[#060607] px-2.5 py-2">
+                        <div className="rounded-lg border border-white/[0.06] bg-[#060607] px-2.5 py-1.5">
                           <span className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
                             <Gauge className="h-2.5 w-2.5 text-amber-400" />
                             Peso / RPE
                           </span>
                           <span
-                            className={`mt-0.5 block truncate text-sm font-extrabold ${
+                            className={`block truncate text-sm font-extrabold ${
                               ex.target_weight_or_rpe
                                 ? "text-amber-300"
                                 : "text-zinc-500"
@@ -1359,9 +1363,9 @@ function StudentWorkoutsContent() {
 
                       {/* Coach Technical Note / Special Technique Callout */}
                       {ex.coach_notes && (
-                        <div className="rounded-xl border border-amber-500/30 bg-amber-500/[0.08] p-3">
+                        <div className="rounded-xl border border-amber-500/30 bg-amber-500/[0.08] px-3 py-2">
                           <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-amber-300">
-                            <Zap className="h-3.5 w-3.5 shrink-0" />
+                            <Zap className="h-3 w-3 shrink-0" />
                             {isPersonalActive
                               ? "Nota técnica personal"
                               : "Nota técnica del Coach"}
@@ -1405,7 +1409,7 @@ function StudentWorkoutsContent() {
                             htmlFor={`load-${ex.id}`}
                             className="text-[10px] font-semibold text-zinc-400"
                           >
-                            Peso usado:
+                            Peso:
                           </label>
                           <input
                             id={`load-${ex.id}`}
@@ -1414,8 +1418,8 @@ function StudentWorkoutsContent() {
                             onChange={(e) =>
                               setExerciseLoad(ex.id, e.target.value)
                             }
-                            placeholder="Ej. 40 kg"
-                            className="w-24 rounded-lg border border-white/10 bg-[#0e0f12] px-2 py-1 text-xs font-semibold text-white placeholder:text-zinc-500 outline-none focus:border-emerald-500/60"
+                            placeholder="40 kg"
+                            className="w-20 rounded-lg border border-white/10 bg-[#0e0f12] px-2 py-1 text-xs font-semibold text-white placeholder:text-zinc-500 outline-none focus:border-emerald-500/60"
                           />
                         </div>
                       </div>
@@ -1460,7 +1464,7 @@ function StudentWorkoutsContent() {
           <button
             type="button"
             onClick={handleFinishSession}
-            className={`flex w-full items-center justify-center gap-2 rounded-xl py-4 text-sm font-extrabold shadow-xl transition active:scale-[0.99] ${
+            className={`flex w-full items-center justify-center gap-2 rounded-xl py-3.5 text-sm font-extrabold shadow-xl transition active:scale-[0.99] ${
               alreadyLoggedToday
                 ? "border border-emerald-500/50 bg-emerald-500/15 text-emerald-300"
                 : "bg-white text-zinc-950 shadow-emerald-500/20 hover:bg-zinc-200"
@@ -1468,13 +1472,113 @@ function StudentWorkoutsContent() {
           >
             <CheckCircle2 className="h-5 w-5" />
             {alreadyLoggedToday
-              ? "Rutina Completada Hoy (Sincronizada en Calendario)"
+              ? "Rutina Completada Hoy (Sincronizada)"
               : "Marcar Rutina Completada Hoy"}
           </button>
 
           {/* Discreet Post-Workout Ad Banner */}
           <NonIntrusiveAdBanner slot="post_workout" />
         </>
+      )}
+
+      {/* Mobile Bottom Sheet for Secondary Routine Actions (PDF, WhatsApp, Link, Edit/Delete) */}
+      {mobileActionsOpen && activeWorkout && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Opciones de rutina"
+          className="fixed inset-0 z-[70] flex items-end justify-center sm:hidden"
+        >
+          <div
+            aria-hidden="true"
+            onClick={() => setMobileActionsOpen(false)}
+            className="fixed inset-0 bg-black/75 backdrop-blur-[2px]"
+          />
+          <div className="relative z-10 w-full rounded-t-2xl border-t border-white/10 bg-[#0e0f12] px-4 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl">
+            <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-white/15" />
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-bold text-white">
+                  {activeWorkout.title}
+                </p>
+                <p className="text-[11px] text-zinc-400">
+                  Compartir y opciones de rutina
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMobileActionsOpen(false)}
+                aria-label="Cerrar opciones"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-zinc-400 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="space-y-1.5">
+              <button
+                type="button"
+                disabled={exportingPdf}
+                onClick={() => handleDownloadWorkoutPdf(activeWorkout)}
+                className="flex h-11 w-full items-center gap-3 rounded-xl border border-white/[0.06] bg-white/[0.04] px-3.5 text-left text-xs font-semibold text-white transition hover:bg-white/[0.08] disabled:opacity-50"
+              >
+                <FileDown className="h-4 w-4 shrink-0 text-emerald-400" />
+                <span>
+                  {exportingPdf
+                    ? "Generando PDF con imágenes..."
+                    : "Exportar PDF con imágenes"}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleShareWorkoutWhatsApp(activeWorkout)}
+                className="flex h-11 w-full items-center gap-3 rounded-xl border border-white/[0.06] bg-white/[0.04] px-3.5 text-left text-xs font-semibold text-white transition hover:bg-white/[0.08]"
+              >
+                <MessageCircle className="h-4 w-4 shrink-0 text-[#00FF90]" />
+                <span>Enviar por WhatsApp</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleCopyPublicLink(activeWorkout)}
+                className="flex h-11 w-full items-center gap-3 rounded-xl border border-white/[0.06] bg-white/[0.04] px-3.5 text-left text-xs font-semibold text-white transition hover:bg-white/[0.08]"
+              >
+                <Link2 className="h-4 w-4 shrink-0 text-cyan-400" />
+                <span>
+                  {copiedLink
+                    ? "¡Enlace público copiado!"
+                    : "Copiar enlace público"}
+                </span>
+              </button>
+
+              {isPersonalActive && (
+                <>
+                  <div className="my-2 border-t border-white/[0.06]" />
+                  <button
+                    type="button"
+                    onClick={() => openEditPersonalModal(activeWorkout)}
+                    className="flex h-11 w-full items-center gap-3 rounded-xl border border-white/[0.06] bg-white/[0.04] px-3.5 text-left text-xs font-semibold text-white transition hover:bg-white/[0.08]"
+                  >
+                    <Pencil className="h-4 w-4 shrink-0 text-emerald-400" />
+                    <span>Editar mi rutina</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileActionsOpen(false);
+                      setConfirmDeleteId(activeWorkout.id);
+                    }}
+                    className="flex h-11 w-full items-center gap-3 rounded-xl border border-rose-500/20 bg-rose-500/10 px-3.5 text-left text-xs font-semibold text-rose-300 transition hover:bg-rose-500/15"
+                  >
+                    <Trash2 className="h-4 w-4 shrink-0" />
+                    <span>Eliminar mi rutina</span>
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Create / Edit Personal Routine Modal */}
