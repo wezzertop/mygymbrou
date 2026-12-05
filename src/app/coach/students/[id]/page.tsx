@@ -97,6 +97,8 @@ export default function Student360Page() {
     assessments,
     appointments,
     workouts,
+    workoutLogs,
+    exerciseProgressLogs,
     nutritionPlans,
     exerciseLibrary,
     addAssessment,
@@ -171,14 +173,38 @@ export default function Student360Page() {
   const studentAssessments = useMemo(
     () =>
       assessments
-        .filter(
-          (a) =>
-            a.student_id === resolvedStudentId &&
-            (!coachProfile.id || a.coach_id === coachProfile.id)
-        )
+        .filter((a) => a.student_id === resolvedStudentId)
         .sort((a, b) => b.assessment_date.localeCompare(a.assessment_date)),
-    [assessments, resolvedStudentId, coachProfile.id]
+    [assessments, resolvedStudentId]
   );
+
+  const studentWorkoutLogs = useMemo(
+    () =>
+      workoutLogs
+        .filter((l) => l.student_id === resolvedStudentId)
+        .sort((a, b) => b.completed_date.localeCompare(a.completed_date)),
+    [workoutLogs, resolvedStudentId]
+  );
+
+  const studentExerciseLoads = useMemo(() => {
+    const mine = exerciseProgressLogs
+      .filter(
+        (l) =>
+          l.student_id === resolvedStudentId &&
+          (Boolean(l.weight_used?.trim()) || l.completed_sets > 0)
+      )
+      .sort((a, b) => b.completed_date.localeCompare(a.completed_date));
+    const seen = new Set<string>();
+    const out = [];
+    for (const row of mine) {
+      const k = row.workout_exercise_id || row.exercise_name.toLowerCase();
+      if (seen.has(k)) continue;
+      seen.add(k);
+      out.push(row);
+      if (out.length >= 8) break;
+    }
+    return out;
+  }, [exerciseProgressLogs, resolvedStudentId]);
 
   const latest = studentAssessments[0];
   const previous = studentAssessments[1];
@@ -1170,6 +1196,85 @@ export default function Student360Page() {
               Este alumno aún no tiene una rutina asignada.
             </div>
           )}
+
+          {/* Historial real de sesiones completadas y cargas del alumno */}
+          <div className="space-y-4 rounded-xl border border-white/[0.08] bg-[#0e0f12] p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <span className="text-[11px] font-bold uppercase text-emerald-400">
+                  Seguimiento en Tiempo Real
+                </span>
+                <h3 className="text-sm font-bold text-white">
+                  Sesiones Concluidas y Cargas Registradas
+                </h3>
+              </div>
+              <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-bold text-emerald-300">
+                {studentWorkoutLogs.length} sesión(es) registrada(s)
+              </span>
+            </div>
+
+            {studentWorkoutLogs.length > 0 ? (
+              <div className="divide-y divide-white/[0.06] rounded-xl border border-white/[0.06] bg-[#060607]">
+                {studentWorkoutLogs.slice(0, 8).map((log) => (
+                  <div
+                    key={log.id}
+                    className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate font-semibold text-white">
+                        {log.workout_title
+                          ? `${log.workout_title} · ${log.workout_day_title}`
+                          : log.workout_day_title}
+                      </p>
+                      <p className="text-[11px] text-zinc-400">
+                        {log.completed_date} · {log.exercises_completed}/
+                        {log.total_exercises} ejercicios
+                      </p>
+                    </div>
+                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+                      <CheckCircle2 className="h-3 w-3" />
+                      {log.status === "partial" ? "Parcial" : "Concluida"}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="rounded-xl border border-dashed border-white/10 bg-[#060607] p-4 text-center text-xs text-zinc-500">
+                Este alumno aún no ha concluido sesiones registradas.
+              </p>
+            )}
+
+            {studentExerciseLoads.length > 0 && (
+              <div className="space-y-2 pt-1">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">
+                  Últimos pesos registrados por ejercicio
+                </p>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {studentExerciseLoads.map((ex) => (
+                    <div
+                      key={ex.id}
+                      className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.06] bg-[#060607] px-3 py-2 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate font-semibold text-white">
+                          {ex.exercise_name}
+                        </p>
+                        <p className="text-[10px] text-zinc-500">
+                          {ex.completed_date}
+                          {ex.completed_sets > 0
+                            ? ` · ${ex.completed_sets} series`
+                            : ""}
+                        </p>
+                      </div>
+                      <span className="shrink-0 rounded-md bg-cyan-500/10 px-2 py-0.5 text-[11px] font-bold text-cyan-300">
+                        {ex.weight_used?.trim() || "Hecho"}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
 
           {/* Assign template */}
           <div className="rounded-xl border border-white/[0.08] bg-[#0e0f12] p-5">

@@ -465,12 +465,30 @@ export interface WorkoutPlan {
 export interface WorkoutSessionLog {
   id: string;
   student_id: string;
+  workout_id?: string;
+  workout_title?: string;
   workout_day_id: string;
   workout_day_title: string;
   completed_date: string; // YYYY-MM-DD
   status: "completed" | "partial";
   exercises_completed: number;
   total_exercises: number;
+  completed_sets_total?: number;
+  created_at: string;
+}
+
+export interface ExerciseProgressLog {
+  id: string;
+  student_id: string;
+  workout_day_id: string;
+  workout_exercise_id: string;
+  exercise_name: string;
+  completed_date: string; // YYYY-MM-DD
+  completed_sets: number;
+  completed_sets_list: number[];
+  weight_used?: string;
+  is_completed: boolean;
+  note?: string;
   created_at: string;
 }
 
@@ -548,6 +566,15 @@ export interface AppNotification {
     coach_brand?: string;
     plan_name?: string;
     goals?: string[];
+    student_id?: string;
+    student_name?: string;
+    workout_id?: string;
+    workout_title?: string;
+    workout_day_id?: string;
+    workout_day_title?: string;
+    completed_date?: string;
+    exercises_completed?: number;
+    total_exercises?: number;
   } | null;
   created_at: string;
 }

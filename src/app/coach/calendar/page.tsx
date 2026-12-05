@@ -13,6 +13,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
+import { getTimeZoneIsoDate } from "@/lib/date-utils";
 import { StepGuideCard, StudentSelector } from "@/components/ui";
 
 const WEEKDAY_HEADERS = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
@@ -32,12 +33,15 @@ export default function CoachCalendarPage() {
   const [selectedStudentId, setSelectedStudentId] = useState<string>("all");
   const [viewMode, setViewMode] = useState<"month" | "week">("month");
 
-  const todayIso = useMemo(() => toIsoDate(new Date()), []);
+  const todayIso = useMemo(
+    () => getTimeZoneIsoDate(new Date(), "America/Mexico_City"),
+    []
+  );
   const [currentMonth, setCurrentMonth] = useState(() => {
-    const now = new Date();
-    return new Date(now.getFullYear(), now.getMonth(), 1);
+    const [y, m] = todayIso.split("-").map(Number);
+    return new Date(y, (m || 1) - 1, 1);
   });
-  const [selectedDate, setSelectedDate] = useState(() => toIsoDate(new Date()));
+  const [selectedDate, setSelectedDate] = useState(() => todayIso);
 
   const handlePrevPeriod = () => {
     if (viewMode === "week") {
@@ -114,7 +118,13 @@ export default function CoachCalendarPage() {
   }, [currentMonth, viewMode, selectedDate]);
 
   const getDaySummary = (dateIso: string, weekday: number) => {
-    const assigned: { studentId: string; name: string; dayTitle: string; completed: boolean }[] = [];
+    const assigned: {
+      studentId: string;
+      name: string;
+      dayTitle: string;
+      completed: boolean;
+      summary?: string;
+    }[] = [];
 
     visibleStudents.forEach((st) => {
       if (!st.student_id) return;
@@ -124,33 +134,56 @@ export default function CoachCalendarPage() {
           wk.is_active &&
           (!coachProfile.id || wk.coach_id === coachProfile.id)
       );
-      if (!w) return;
 
-      // Respetar estrictamente la vigencia de la rutina: nunca marcar días previos al inicio o creación
-      const createdLocalIso = w.created_at
-        ? (() => {
-            const dt = new Date(w.created_at);
-            return Number.isNaN(dt.getTime()) ? null : toIsoDate(dt);
-          })()
-        : null;
-      const effectiveStart = w.start_date || createdLocalIso;
-      if (effectiveStart && dateIso < effectiveStart) return;
-      if (w.end_date && dateIso > w.end_date) return;
-
-      const matchingDay = w.days.find((d) =>
-        d.assigned_weekdays?.includes(weekday)
+      const studentDayLog = workoutLogs.find(
+        (l) => l.student_id === st.student_id && l.completed_date === dateIso
       );
-      if (matchingDay) {
-        const logged = workoutLogs.some(
-          (l) =>
-            l.student_id === st.student_id &&
-            l.completed_date === dateIso
-        );
+
+      let matchedScheduled = false;
+      if (w) {
+        // Respetar estrictamente la vigencia de la rutina: nunca marcar días previos al inicio o creación
+        const createdLocalIso = w.created_at
+          ? (() => {
+              const dt = new Date(w.created_at);
+              return Number.isNaN(dt.getTime())
+                ? null
+                : getTimeZoneIsoDate(dt, "America/Mexico_City");
+            })()
+          : null;
+        const effectiveStart = w.start_date || createdLocalIso;
+        const inRange =
+          (!effectiveStart || dateIso >= effectiveStart) &&
+          (!w.end_date || dateIso <= w.end_date);
+
+        if (inRange) {
+          const matchingDay = w.days.find((d) =>
+            d.assigned_weekdays?.includes(weekday)
+          );
+          if (matchingDay) {
+            matchedScheduled = true;
+            assigned.push({
+              studentId: st.student_id,
+              name: st.invited_name,
+              dayTitle: matchingDay.title,
+              completed: Boolean(studentDayLog),
+              summary: studentDayLog
+                ? `${studentDayLog.exercises_completed}/${studentDayLog.total_exercises} ej.`
+                : undefined,
+            });
+          }
+        }
+      }
+
+      // Si el alumno entrenó y concluyó rutina en un día no programado, mostrarlo también como cumplido
+      if (!matchedScheduled && studentDayLog) {
         assigned.push({
           studentId: st.student_id,
           name: st.invited_name,
-          dayTitle: matchingDay.title,
-          completed: logged,
+          dayTitle: studentDayLog.workout_title
+            ? `${studentDayLog.workout_title} · ${studentDayLog.workout_day_title}`
+            : studentDayLog.workout_day_title || "Sesión extra completada",
+          completed: true,
+          summary: `${studentDayLog.exercises_completed}/${studentDayLog.total_exercises} ej.`,
         });
       }
     });
@@ -511,7 +544,7 @@ export default function CoachCalendarPage() {
                   {item.completed ? (
                     <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
                       <CheckCircle2 className="h-3 w-3" />
-                      Cumplió
+                      Cumplió{item.summary ? ` · ${item.summary}` : ""}
                     </span>
                   ) : isPastMissed ? (
                     <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-rose-500/15 px-2 py-0.5 text-[10px] font-bold text-rose-300">

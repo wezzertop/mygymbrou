@@ -3,23 +3,27 @@
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
+  AlertCircle,
   ArrowUpRight,
   CalendarCheck,
   Check,
   CheckCircle2,
   Droplets,
   Dumbbell,
+  Loader2,
   Pause,
   Play,
   Plus,
   RotateCcw,
   Scale,
+  Sparkles,
   Timer,
   Trophy,
+  UserCheck,
   Utensils,
 } from "lucide-react";
 import { getDaysRemaining, useApp } from "@/context/AppContext";
-import { getLocalIsoDate } from "@/lib/date-utils";
+import { getTimeZoneIsoDate } from "@/lib/date-utils";
 import { DynamicBannerHeader } from "@/components/DynamicBannerHeader";
 import { PendingCoachInvitesBanner } from "@/components/PendingCoachInvitesBanner";
 
@@ -34,6 +38,7 @@ export default function StudentDailyHomePage() {
     appointments,
     assessments,
     completedExercises,
+    completedSetsByExercise,
     completedMeals,
     exerciseLoads,
     toggleExerciseComplete,
@@ -44,9 +49,11 @@ export default function StudentDailyHomePage() {
   } = useApp();
 
   const [toast, setToast] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [savingWorkout, setSavingWorkout] = useState(false);
   const showToast = (msg: string) => {
     setToast(msg);
-    setTimeout(() => setToast(null), 3200);
+    setTimeout(() => setToast(null), 4000);
   };
 
   // Accessible Rest Timer
@@ -78,9 +85,35 @@ export default function StudentDailyHomePage() {
     return `${m}:${s.toString().padStart(2, "0")}`;
   };
 
-  const [waterGlasses, setWaterGlasses] = useState(4);
+  const todayIso = getTimeZoneIsoDate(new Date(), "America/Mexico_City");
+  const waterStorageKey = `migymbrou_water_${studentProfile.id}_${todayIso}`;
+  const [waterGlasses, setWaterGlasses] = useState(0);
   const [quickWeight, setQuickWeight] = useState("");
   const [showWeightForm, setShowWeightForm] = useState(false);
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(waterStorageKey);
+      if (raw !== null) {
+        const parsed = Number(raw);
+        if (Number.isFinite(parsed) && parsed >= 0) setWaterGlasses(parsed);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [waterStorageKey]);
+
+  const incrementWater = () => {
+    setWaterGlasses((w) => {
+      const next = w + 1;
+      try {
+        window.localStorage.setItem(waterStorageKey, String(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
 
   const relation = students.find(
     (s) => s.student_id === studentProfile.id && s.invite_status === "active"
@@ -89,21 +122,64 @@ export default function StudentDailyHomePage() {
     relation?.expires_at || relation?.next_billing_date
   );
 
-  // Today's Workout
-  const activeWorkout = workouts.find(
-    (w) => w.student_id === studentProfile.id && w.is_active
-  );
+  // Today's Workout — prioritize Coach active routine if assigned for today, then Personal active routine
   const todayWeekday = new Date().getDay();
-  const todayDay = useMemo(() => {
-    if (!activeWorkout || activeWorkout.days.length === 0) return null;
-    return (
-      activeWorkout.days.find((d) =>
-        d.assigned_weekdays?.includes(todayWeekday)
-      ) || activeWorkout.days[0]
-    );
-  }, [activeWorkout, todayWeekday]);
+  const activeWorkouts = useMemo(
+    () =>
+      workouts
+        .filter(
+          (w) =>
+            w.student_id === studentProfile.id &&
+            !w.is_template &&
+            w.is_active &&
+            w.days &&
+            w.days.length > 0
+        )
+        .sort((a, b) => {
+          const aCoach = a.coach_id !== studentProfile.id ? 0 : 1;
+          const bCoach = b.coach_id !== studentProfile.id ? 0 : 1;
+          if (aCoach !== bCoach) return aCoach - bCoach;
+          return (b.created_at || "").localeCompare(a.created_at || "");
+        }),
+    [workouts, studentProfile.id]
+  );
 
-  const todayIso = getLocalIsoDate();
+  const isWorkoutInRangeToday = (w: (typeof activeWorkouts)[number]) => {
+    if (w.start_date && todayIso < w.start_date) return false;
+    if (w.end_date && todayIso > w.end_date) return false;
+    return true;
+  };
+
+  const { activeWorkout, todayDay, todayDayIdx, isScheduledForToday } =
+    useMemo(() => {
+      // 1. Find a routine that specifically has a day scheduled for today's weekday
+      for (const w of activeWorkouts) {
+        if (!isWorkoutInRangeToday(w)) continue;
+        const idx = w.days.findIndex((d) =>
+          d.assigned_weekdays?.includes(todayWeekday)
+        );
+        if (idx >= 0) {
+          return {
+            activeWorkout: w,
+            todayDay: w.days[idx],
+            todayDayIdx: idx,
+            isScheduledForToday: true,
+          };
+        }
+      }
+      // 2. Otherwise show primary active routine's Day 1 clearly marked as optional / rest day
+      const fallback = activeWorkouts[0] || null;
+      return {
+        activeWorkout: fallback,
+        todayDay: fallback?.days[0] || null,
+        todayDayIdx: 0,
+        isScheduledForToday: false,
+      };
+    }, [activeWorkouts, todayWeekday, todayIso]);
+
+  const isPersonalToday =
+    Boolean(activeWorkout) && activeWorkout?.coach_id === studentProfile.id;
+
   const workoutCompletedCount = todayDay
     ? todayDay.exercises.filter((e) => completedExercises[e.id]).length
     : 0;
@@ -160,17 +236,39 @@ export default function StudentDailyHomePage() {
     [assessments, studentProfile.id]
   );
 
-  const handleCompleteWorkout = () => {
-    if (!todayDay) return;
-    logWorkoutCompleted({
-      student_id: studentProfile.id,
-      workout_day_id: todayDay.id,
-      workout_day_title: todayDay.title,
-      completed_date: todayIso,
-      exercises_completed: Math.max(workoutCompletedCount, 1),
-      total_exercises: workoutTotal,
-    });
-    showToast("Sesión registrada en tu calendario.");
+  const handleCompleteWorkout = async () => {
+    if (!todayDay || !activeWorkout || savingWorkout) return;
+    setSavingWorkout(true);
+    setSaveError(null);
+    try {
+      const totalSets = todayDay.exercises.reduce(
+        (sum, ex) => sum + (completedSetsByExercise[ex.id]?.length || 0),
+        0
+      );
+      const res = await logWorkoutCompleted({
+        student_id: studentProfile.id,
+        workout_id: activeWorkout.id,
+        workout_title: activeWorkout.title,
+        workout_day_id: todayDay.id,
+        workout_day_title: todayDay.title,
+        completed_date: todayIso,
+        exercises_completed:
+          workoutCompletedCount > 0 ? workoutCompletedCount : workoutTotal,
+        total_exercises: workoutTotal,
+        completed_sets_total: totalSets,
+      });
+      if (!res.ok) {
+        setSaveError(res.error || "No se pudo guardar la sesión.");
+        return;
+      }
+      showToast(
+        res.coachNotified
+          ? "¡Sesión concluida! Guardada en tu calendario y notificada a tu Coach."
+          : "¡Sesión concluida y guardada en tu calendario!"
+      );
+    } finally {
+      setSavingWorkout(false);
+    }
   };
 
   const handleQuickWeightSubmit = (e: React.FormEvent) => {
@@ -237,11 +335,17 @@ export default function StudentDailyHomePage() {
         }
       />
 
-      {/* Toast */}
+      {/* Toast / Error */}
       {toast && (
         <div className="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs font-medium text-emerald-300">
           <CheckCircle2 className="h-4 w-4 shrink-0" />
           {toast}
+        </div>
+      )}
+      {saveError && (
+        <div className="flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs font-medium text-rose-200">
+          <AlertCircle className="h-4 w-4 shrink-0 text-rose-400" />
+          {saveError}
         </div>
       )}
 
@@ -320,7 +424,11 @@ export default function StudentDailyHomePage() {
       {/* SECTION 1: MI ENTRENAMIENTO DE HOY */}
       <section className="space-y-5 rounded-2xl border border-white/[0.08] bg-[#0e0f12] p-5 sm:p-6">
         <Link
-          href="/student/workouts"
+          href={
+            activeWorkout
+              ? `/student/workouts?source=${isPersonalToday ? "personal" : "coach"}&workoutId=${activeWorkout.id}&day=${todayDayIdx}`
+              : "/student/workouts"
+          }
           className="group -m-2 flex items-center justify-between gap-3 rounded-xl p-2 transition hover:bg-white/[0.03] active:bg-white/[0.05]"
         >
           <div className="flex min-w-0 items-center gap-3">
@@ -328,11 +436,47 @@ export default function StudentDailyHomePage() {
               <Dumbbell className="h-5 w-5" />
             </div>
             <div className="min-w-0">
-              <h2 className="text-base font-semibold tracking-tight text-white transition group-hover:text-emerald-300">
-                Mi Entrenamiento de Hoy
-              </h2>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <h2 className="text-base font-semibold tracking-tight text-white transition group-hover:text-emerald-300">
+                  Mi Entrenamiento de Hoy
+                </h2>
+                {activeWorkout && (
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                      isPersonalToday
+                        ? "border border-cyan-500/30 bg-cyan-500/10 text-cyan-300"
+                        : "border border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                    }`}
+                  >
+                    {isPersonalToday ? (
+                      <>
+                        <Sparkles className="h-2.5 w-2.5" />
+                        Mi Rutina
+                      </>
+                    ) : (
+                      <>
+                        <UserCheck className="h-2.5 w-2.5" />
+                        Del Coach
+                      </>
+                    )}
+                  </span>
+                )}
+                {activeWorkout && (
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                      isScheduledForToday
+                        ? "bg-emerald-500/15 text-emerald-300"
+                        : "bg-white/[0.06] text-zinc-400"
+                    }`}
+                  >
+                    {isScheduledForToday ? "Toca hoy" : "Descanso programado"}
+                  </span>
+                )}
+              </div>
               <p className="truncate text-xs text-zinc-400">
-                {todayDay ? todayDay.title : "Sin rutina asignada"}
+                {todayDay && activeWorkout
+                  ? `${activeWorkout.title} · ${todayDay.title}`
+                  : "Sin rutina asignada"}
               </p>
             </div>
           </div>
@@ -423,7 +567,13 @@ export default function StudentDailyHomePage() {
                   >
                     <button
                       type="button"
-                      onClick={() => toggleExerciseComplete(ex.id)}
+                      onClick={() =>
+                        toggleExerciseComplete(ex.id, {
+                          workoutDayId: todayDay.id,
+                          exerciseName: ex.name,
+                          dateIso: todayIso,
+                        })
+                      }
                       className="flex min-h-[44px] flex-1 items-center gap-3 text-left"
                     >
                       <span
@@ -456,7 +606,13 @@ export default function StudentDailyHomePage() {
                       <input
                         type="text"
                         value={loadValue}
-                        onChange={(e) => setExerciseLoad(ex.id, e.target.value)}
+                        onChange={(e) =>
+                          setExerciseLoad(ex.id, e.target.value, {
+                            workoutDayId: todayDay.id,
+                            exerciseName: ex.name,
+                            dateIso: todayIso,
+                          })
+                        }
                         placeholder="Carga (kg)"
                         aria-label={`Carga usada en ${ex.name}`}
                         className="min-h-[38px] w-28 rounded-xl border border-white/10 bg-[#060607] px-3 text-xs text-white outline-none focus:border-emerald-500/60"
@@ -476,17 +632,26 @@ export default function StudentDailyHomePage() {
 
             <button
               type="button"
+              disabled={savingWorkout}
               onClick={handleCompleteWorkout}
-              className={`inline-flex h-12 w-full items-center justify-center gap-2 rounded-full text-sm font-semibold transition ${
+              className={`inline-flex h-12 w-full items-center justify-center gap-2 rounded-full text-sm font-semibold transition disabled:opacity-60 ${
                 sessionLoggedToday
                   ? "border border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
                   : "bg-white text-zinc-950 hover:bg-zinc-200"
               }`}
             >
-              <Trophy className="h-4 w-4" />
-              {sessionLoggedToday
-                ? "Entrenamiento de hoy completado"
-                : "Guardar sesión de hoy"}
+              {savingWorkout ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Trophy className="h-4 w-4" />
+              )}
+              {savingWorkout
+                ? "Guardando y sincronizando..."
+                : sessionLoggedToday
+                ? "Entrenamiento de hoy concluido (Actualizar)"
+                : relation && !isPersonalToday
+                ? "Concluir sesión y notificar al Coach"
+                : "Concluir y guardar sesión de hoy"}
             </button>
           </>
         ) : (
@@ -577,7 +742,7 @@ export default function StudentDailyHomePage() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => setWaterGlasses((w) => w + 1)}
+                  onClick={incrementWater}
                   aria-label="Sumar un vaso de agua"
                   className="flex h-8 w-8 items-center justify-center rounded-full border border-white/15 bg-white/[0.04] text-white transition hover:bg-white hover:text-zinc-950"
                 >

@@ -58,22 +58,24 @@ export default function StudentAppointmentsPage() {
                 timeStyle: "short",
               })}
             </p>
-            <p className="flex items-center gap-2">
-              <MapPin className="h-4 w-4 text-emerald-400" />
-              {nextApt.location_or_link.startsWith("http") ? (
-                <a
-                  href={nextApt.location_or_link}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-emerald-400 hover:underline"
-                >
-                  Unirse a la videollamada
-                  <ExternalLink className="h-3.5 w-3.5" />
-                </a>
-              ) : (
-                <span>{nextApt.location_or_link}</span>
-              )}
-            </p>
+            {nextApt.location_or_link && (
+              <p className="flex items-center gap-2">
+                <MapPin className="h-4 w-4 text-emerald-400" />
+                {nextApt.location_or_link.startsWith("http") ? (
+                  <a
+                    href={nextApt.location_or_link}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 text-emerald-400 hover:underline"
+                  >
+                    Unirse a la videollamada
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </a>
+                ) : (
+                  <span>{nextApt.location_or_link}</span>
+                )}
+              </p>
+            )}
           </div>
 
           {nextApt.notes && (

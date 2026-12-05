@@ -4,6 +4,7 @@ import React, { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
+  AlertCircle,
   Award,
   Bell,
   CalendarDays,
@@ -18,6 +19,7 @@ import {
   Flame,
   Gauge,
   Link2,
+  Loader2,
   Lock,
   MessageCircle,
   MoreHorizontal,
@@ -52,6 +54,7 @@ import {
   exportStudentPdf,
 } from "@/lib/pdf-export";
 import { Button, IconButton, useHideCoachFab } from "@/components/ui";
+import { getTimeZoneIsoDate } from "@/lib/date-utils";
 
 const WEEKDAY_LABELS: Record<number, string> = {
   1: "Lun",
@@ -106,7 +109,11 @@ function formatWeekdays(weekdays?: number[]): string[] {
 
 function StudentWorkoutsContent() {
   const searchParams = useSearchParams();
-  const initialDay = Number(searchParams.get("day") || "0");
+  const dayParamRaw = searchParams.get("day");
+  const hasExplicitDayParam = dayParamRaw !== null && !Number.isNaN(Number(dayParamRaw));
+  const initialDay = hasExplicitDayParam ? Number(dayParamRaw) : 0;
+  const sourceParam = searchParams.get("source");
+  const workoutIdParam = searchParams.get("workoutId");
   const shouldOpenCreate = searchParams.get("create") === "1";
 
   const {
@@ -122,8 +129,10 @@ function StudentWorkoutsContent() {
     exerciseLibrary,
     workoutLogs,
     completedExercises,
+    completedSetsByExercise,
     exerciseLoads,
     toggleExerciseComplete,
+    toggleExerciseSet,
     setExerciseLoad,
     logWorkoutCompleted,
     addWorkoutPlan,
@@ -257,9 +266,13 @@ function StudentWorkoutsContent() {
     return { name, brand };
   };
 
-  // Source switcher state (auto-focuses "personal" when student has no coach)
-  const userToggledSourceRef = useRef(false);
+  // Source switcher state (respects ?source=coach|personal, else auto-focuses)
+  const userToggledSourceRef = useRef(
+    sourceParam === "coach" || sourceParam === "personal"
+  );
   const [planSource, setPlanSource] = useState<"coach" | "personal">(() => {
+    if (sourceParam === "personal") return "personal";
+    if (sourceParam === "coach") return "coach";
     if (coachAssignedWorkouts.length > 0) return "coach";
     if (!hasLinkedCoach) return "personal";
     return personalWorkouts.length > 0 ? "personal" : "coach";
@@ -282,9 +295,13 @@ function StudentWorkoutsContent() {
     hasLinkedCoach,
   ]);
 
-  const [selectedCoachWorkoutId, setSelectedCoachWorkoutId] = useState<string>("");
+  const [selectedCoachWorkoutId, setSelectedCoachWorkoutId] = useState<string>(
+    sourceParam !== "personal" && workoutIdParam ? workoutIdParam : ""
+  );
   const [selectedPersonalWorkoutId, setSelectedPersonalWorkoutId] =
-    useState<string>("");
+    useState<string>(
+      sourceParam === "personal" && workoutIdParam ? workoutIdParam : ""
+    );
 
   const activeCoachWorkout =
     coachAssignedWorkouts.find((w) => w.id === selectedCoachWorkoutId) ||
@@ -305,60 +322,50 @@ function StudentWorkoutsContent() {
   const [openInstructions, setOpenInstructions] = useState<
     Record<string, boolean>
   >({});
-  const [completedToast, setCompletedToast] = useState(false);
+  const [savingSession, setSavingSession] = useState(false);
+  const [sessionError, setSessionError] = useState<string | null>(null);
+  const [completedToastMsg, setCompletedToastMsg] = useState<string | null>(null);
+  const autoSelectedWorkoutRef = useRef<string | null>(null);
 
-  // Reset collapsible notes & clamp day index when switching routines
+  // Auto-select today's assigned day when switching routines (unless ?day= was explicitly passed)
   useEffect(() => {
     setNotesExpanded(false);
+    setSessionError(null);
     if (!activeWorkout) {
       setSelectedDayIdx(0);
+      return;
+    }
+    if (autoSelectedWorkoutRef.current !== activeWorkout.id) {
+      autoSelectedWorkoutRef.current = activeWorkout.id;
+      if (hasExplicitDayParam && initialDay < activeWorkout.days.length) {
+        setSelectedDayIdx(initialDay);
+      } else {
+        const todayWeekday = new Date().getDay();
+        const todayIdx = activeWorkout.days.findIndex((d) =>
+          d.assigned_weekdays?.includes(todayWeekday)
+        );
+        setSelectedDayIdx(todayIdx >= 0 ? todayIdx : 0);
+      }
       return;
     }
     if (selectedDayIdx >= activeWorkout.days.length) {
       setSelectedDayIdx(0);
     }
-  }, [activeWorkout?.id]);
+  }, [activeWorkout?.id, hasExplicitDayParam, initialDay, selectedDayIdx]);
 
-  // Per-set daily tracker (persisted in localStorage by date)
-  const nowLocalInit = new Date();
-  const todayIsoInit = `${nowLocalInit.getFullYear()}-${String(
-    nowLocalInit.getMonth() + 1
-  ).padStart(2, "0")}-${String(nowLocalInit.getDate()).padStart(2, "0")}`;
-  const setsStorageKey = `migymbrou_sets_${studentProfile.id}_${todayIsoInit}`;
-  const [completedSetsMap, setCompletedSetsMap] = useState<
-    Record<string, number[]>
-  >({});
+  const todayIso = getTimeZoneIsoDate(new Date(), "America/Mexico_City");
 
-  useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(setsStorageKey);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed === "object") {
-          setCompletedSetsMap(parsed);
-        }
-      }
-    } catch {
-      // ignore storage errors
-    }
-  }, [setsStorageKey]);
-
-  const toggleSetPill = (exId: string, setNum: number, totalSets: number) => {
-    setCompletedSetsMap((prev) => {
-      const current = prev[exId] || [];
-      const next = current.includes(setNum)
-        ? current.filter((n) => n !== setNum)
-        : [...current, setNum].sort((a, b) => a - b);
-      const updated = { ...prev, [exId]: next };
-      try {
-        window.localStorage.setItem(setsStorageKey, JSON.stringify(updated));
-      } catch {
-        // ignore
-      }
-      if (next.length >= totalSets && !completedExercises[exId]) {
-        toggleExerciseComplete(exId);
-      }
-      return updated;
+  const toggleSetPill = (
+    exId: string,
+    setNum: number,
+    totalSets: number,
+    exName: string,
+    dayId: string
+  ) => {
+    toggleExerciseSet(exId, setNum, totalSets, {
+      workoutDayId: dayId,
+      exerciseName: exName,
+      dateIso: todayIso,
     });
   };
 
@@ -518,11 +525,6 @@ function StudentWorkoutsContent() {
       )
     : 0;
 
-  const nowLocal = new Date();
-  const todayIso = `${nowLocal.getFullYear()}-${String(
-    nowLocal.getMonth() + 1
-  ).padStart(2, "0")}-${String(nowLocal.getDate()).padStart(2, "0")}`;
-
   const alreadyLoggedToday = currentDay
     ? workoutLogs.some(
         (l) =>
@@ -532,21 +534,48 @@ function StudentWorkoutsContent() {
       )
     : false;
 
-  const handleFinishSession = () => {
-    if (!currentDay) return;
-    logWorkoutCompleted({
-      student_id: studentProfile.id,
-      workout_day_id: currentDay.id,
-      workout_day_title: currentDay.title,
-      completed_date: todayIso,
-      exercises_completed: Math.max(
-        completedCount,
-        currentDay.exercises.length
-      ),
-      total_exercises: currentDay.exercises.length,
-    });
-    setCompletedToast(true);
-    setTimeout(() => setCompletedToast(false), 3500);
+  const totalSetsCompletedInDay = currentDay
+    ? currentDay.exercises.reduce(
+        (sum, ex) => sum + (completedSetsByExercise[ex.id]?.length || 0),
+        0
+      )
+    : 0;
+
+  const handleFinishSession = async () => {
+    if (!currentDay || !activeWorkout || savingSession) return;
+    setSavingSession(true);
+    setSessionError(null);
+    try {
+      const result = await logWorkoutCompleted({
+        student_id: studentProfile.id,
+        workout_id: activeWorkout.id,
+        workout_title: activeWorkout.title,
+        workout_day_id: currentDay.id,
+        workout_day_title: currentDay.title,
+        completed_date: todayIso,
+        exercises_completed:
+          completedCount > 0 ? completedCount : currentDay.exercises.length,
+        total_exercises: currentDay.exercises.length,
+        completed_sets_total: totalSetsCompletedInDay,
+      });
+
+      if (!result.ok) {
+        setSessionError(
+          result.error ||
+            "No se pudo guardar tu rutina en la nube. Intenta de nuevo."
+        );
+        return;
+      }
+
+      setCompletedToastMsg(
+        result.coachNotified
+          ? "¡Rutina concluida! Guardada en tu calendario, historial de avances y notificada a tu Coach."
+          : "¡Rutina concluida! Guardada en tu calendario e historial de avances."
+      );
+      setTimeout(() => setCompletedToastMsg(null), 5000);
+    } finally {
+      setSavingSession(false);
+    }
   };
 
   const isPersonalActive =
@@ -1066,6 +1095,15 @@ function StudentWorkoutsContent() {
           <div className="no-scrollbar flex max-w-full gap-2 overflow-x-auto pb-0.5">
             {activeWorkout.days.map((day, idx) => {
               const dayWeekdays = formatWeekdays(day.assigned_weekdays);
+              const isTodayScheduled = day.assigned_weekdays?.includes(
+                new Date().getDay()
+              );
+              const isDayDoneToday = workoutLogs.some(
+                (l) =>
+                  l.student_id === studentProfile.id &&
+                  l.workout_day_id === day.id &&
+                  l.completed_date === todayIso
+              );
               return (
                 <button
                   key={day.id}
@@ -1077,8 +1115,30 @@ function StudentWorkoutsContent() {
                       : "border border-white/[0.08] bg-[#0e0f12] text-zinc-300 hover:border-white/20"
                   }`}
                 >
-                  <span className="block text-xs font-bold">
-                    Día {day.day_number} · {day.focus_area || "Entreno"}
+                  <span className="flex items-center gap-1.5 text-xs font-bold">
+                    <span>
+                      Día {day.day_number} · {day.focus_area || "Entreno"}
+                    </span>
+                    {isDayDoneToday && (
+                      <CheckCircle2
+                        className={`h-3.5 w-3.5 shrink-0 ${
+                          idx === selectedDayIdx
+                            ? "text-zinc-950"
+                            : "text-emerald-400"
+                        }`}
+                      />
+                    )}
+                    {isTodayScheduled && !isDayDoneToday && (
+                      <span
+                        className={`rounded-full px-1.5 py-0.5 text-[9px] font-extrabold uppercase ${
+                          idx === selectedDayIdx
+                            ? "bg-zinc-950/20 text-zinc-950"
+                            : "bg-emerald-500/20 text-emerald-300"
+                        }`}
+                      >
+                        Hoy
+                      </span>
+                    )}
                   </span>
                   {dayWeekdays.length > 0 && (
                     <span
@@ -1193,12 +1253,17 @@ function StudentWorkoutsContent() {
             </div>
           </div>
 
-          {completedToast && (
+          {completedToastMsg && (
             <div className="flex items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/15 p-3.5 text-xs font-bold text-emerald-300">
               <Trophy className="h-4 w-4 shrink-0" />
-              {isPersonalActive
-                ? "¡Sesión personal guardada en tu calendario y progreso!"
-                : "¡Rutina guardada en tu calendario y sincronizada con tu Coach!"}
+              <span>{completedToastMsg}</span>
+            </div>
+          )}
+
+          {sessionError && (
+            <div className="flex items-center gap-2 rounded-xl border border-rose-500/40 bg-rose-500/15 p-3.5 text-xs font-semibold text-rose-200">
+              <AlertCircle className="h-4 w-4 shrink-0 text-rose-400" />
+              <span>{sessionError}</span>
             </div>
           )}
 
@@ -1207,7 +1272,7 @@ function StudentWorkoutsContent() {
             {currentDay.exercises.map((ex, index) => {
               const done = Boolean(completedExercises[ex.id]);
               const showInstr = Boolean(openInstructions[ex.id]);
-              const completedSets = completedSetsMap[ex.id] || [];
+              const completedSets = completedSetsByExercise[ex.id] || [];
               const totalSetsCount = Math.max(
                 1,
                 Math.min(12, Number(ex.sets) || 3)
@@ -1314,7 +1379,13 @@ function StudentWorkoutsContent() {
 
                         <button
                           type="button"
-                          onClick={() => toggleExerciseComplete(ex.id)}
+                          onClick={() =>
+                            toggleExerciseComplete(ex.id, {
+                              workoutDayId: currentDay.id,
+                              exerciseName: ex.name,
+                              dateIso: todayIso,
+                            })
+                          }
                           aria-label={`Marcar ${ex.name} completado`}
                           className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border-2 transition active:scale-95 ${
                             done
@@ -1410,7 +1481,13 @@ function StudentWorkoutsContent() {
                                 key={setNum}
                                 type="button"
                                 onClick={() =>
-                                  toggleSetPill(ex.id, setNum, totalSetsCount)
+                                  toggleSetPill(
+                                    ex.id,
+                                    setNum,
+                                    totalSetsCount,
+                                    ex.name,
+                                    currentDay.id
+                                  )
                                 }
                                 className={`flex h-7 min-w-7 items-center justify-center rounded-md px-1.5 text-[11px] font-bold transition active:scale-95 ${
                                   setDone
@@ -1436,7 +1513,11 @@ function StudentWorkoutsContent() {
                             type="text"
                             value={exerciseLoads[ex.id] || ""}
                             onChange={(e) =>
-                              setExerciseLoad(ex.id, e.target.value)
+                              setExerciseLoad(ex.id, e.target.value, {
+                                workoutDayId: currentDay.id,
+                                exerciseName: ex.name,
+                                dateIso: todayIso,
+                              })
                             }
                             placeholder="40 kg"
                             className="w-20 rounded-lg border border-white/10 bg-[#0e0f12] px-2 py-1 text-xs font-semibold text-white placeholder:text-zinc-500 outline-none focus:border-emerald-500/60"
@@ -1480,20 +1561,29 @@ function StudentWorkoutsContent() {
             })}
           </div>
 
-          {/* Complete Workout Button -> Saves to workout_logs & Calendar */}
+          {/* Complete Workout Button -> Saves to workout_logs, Calendar & Notifies Coach */}
           <button
             type="button"
+            disabled={savingSession}
             onClick={handleFinishSession}
-            className={`flex w-full items-center justify-center gap-2 rounded-xl py-3.5 text-sm font-extrabold shadow-xl transition active:scale-[0.99] ${
+            className={`flex w-full items-center justify-center gap-2 rounded-xl py-3.5 text-sm font-extrabold shadow-xl transition active:scale-[0.99] disabled:opacity-60 ${
               alreadyLoggedToday
                 ? "border border-emerald-500/50 bg-emerald-500/15 text-emerald-300"
                 : "bg-white text-zinc-950 shadow-emerald-500/20 hover:bg-zinc-200"
             }`}
           >
-            <CheckCircle2 className="h-5 w-5" />
-            {alreadyLoggedToday
-              ? "Rutina Completada Hoy (Sincronizada)"
-              : "Marcar Rutina Completada Hoy"}
+            {savingSession ? (
+              <Loader2 className="h-5 w-5 animate-spin" />
+            ) : (
+              <CheckCircle2 className="h-5 w-5" />
+            )}
+            {savingSession
+              ? "Guardando rutina y sincronizando..."
+              : alreadyLoggedToday
+              ? "Rutina Concluida Hoy (Actualizar registro)"
+              : hasLinkedCoach && !isPersonalActive
+              ? "Concluir Rutina de Hoy y Notificar al Coach"
+              : "Concluir y Guardar Rutina de Hoy"}
           </button>
 
           {/* Discreet Post-Workout Ad Banner */}

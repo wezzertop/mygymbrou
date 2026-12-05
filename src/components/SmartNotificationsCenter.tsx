@@ -384,28 +384,68 @@ export function SmartNotificationsCenter({
               ))}
 
               {/* Database Notifications */}
-              {userDbNotifications.slice(0, 10).map((n) => (
-                <button
-                  key={n.id}
-                  type="button"
-                  onClick={() => markNotificationRead(n.id)}
-                  className={`flex w-full items-start gap-3 px-4 py-3.5 text-left transition hover:bg-white/[0.03] ${
-                    !n.is_read ? "bg-emerald-500/[0.04]" : ""
-                  }`}
-                >
-                  <span
-                    className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${
-                      !n.is_read ? "bg-emerald-400" : "bg-zinc-700"
+              {userDbNotifications.slice(0, 10).map((n) => {
+                const targetHref =
+                  n.action_url ||
+                  (role === "coach" && n.type === "workout"
+                    ? n.metadata?.student_id
+                      ? `/coach/students/${n.metadata.student_id}?tab=workout`
+                      : "/coach/calendar"
+                    : undefined);
+
+                if (targetHref) {
+                  return (
+                    <Link
+                      key={n.id}
+                      href={targetHref}
+                      onClick={() => {
+                        markNotificationRead(n.id);
+                        setOpen(false);
+                      }}
+                      className={`flex w-full items-start gap-3 px-4 py-3.5 text-left transition hover:bg-white/[0.03] ${
+                        !n.is_read ? "bg-emerald-500/[0.04]" : ""
+                      }`}
+                    >
+                      <span
+                        className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${
+                          !n.is_read ? "bg-emerald-400" : "bg-zinc-700"
+                        }`}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-medium text-white">
+                          {n.title}
+                        </p>
+                        <p className="mt-0.5 text-[11px] leading-relaxed text-zinc-400">
+                          {n.message}
+                        </p>
+                      </div>
+                    </Link>
+                  );
+                }
+
+                return (
+                  <button
+                    key={n.id}
+                    type="button"
+                    onClick={() => markNotificationRead(n.id)}
+                    className={`flex w-full items-start gap-3 px-4 py-3.5 text-left transition hover:bg-white/[0.03] ${
+                      !n.is_read ? "bg-emerald-500/[0.04]" : ""
                     }`}
-                  />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs font-medium text-white">{n.title}</p>
-                    <p className="mt-0.5 text-[11px] leading-relaxed text-zinc-400">
-                      {n.message}
-                    </p>
-                  </div>
-                </button>
-              ))}
+                  >
+                    <span
+                      className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${
+                        !n.is_read ? "bg-emerald-400" : "bg-zinc-700"
+                      }`}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-medium text-white">{n.title}</p>
+                      <p className="mt-0.5 text-[11px] leading-relaxed text-zinc-400">
+                        {n.message}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
 
               {smartAlerts.length === 0 && userDbNotifications.length === 0 && (
                 <p className="py-10 text-center text-xs text-zinc-500">

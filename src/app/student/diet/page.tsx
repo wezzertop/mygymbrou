@@ -15,6 +15,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
+import { getTimeZoneIsoDate } from "@/lib/date-utils";
 import { NonIntrusiveAdBanner } from "@/components/NonIntrusiveAdBanner";
 import { SectionVisualHeader } from "@/components/SectionVisualHeader";
 
@@ -58,10 +59,37 @@ export default function StudentDietPage() {
       (n) => n.student_id === studentProfile.id && n.is_active
     );
 
+  const todayIso = getTimeZoneIsoDate(new Date(), "America/Mexico_City");
+  const waterStorageKey = `migymbrou_water_${studentProfile.id}_${todayIso}`;
   const [expandedMeal, setExpandedMeal] = useState<string | null>(
     plan?.meals[0]?.id || null
   );
-  const [waterGlasses, setWaterGlasses] = useState(5);
+  const [waterGlasses, setWaterGlasses] = useState(0);
+
+  React.useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(waterStorageKey);
+      if (raw !== null) {
+        const parsed = Number(raw);
+        if (Number.isFinite(parsed) && parsed >= 0) setWaterGlasses(parsed);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [waterStorageKey]);
+
+  const updateWater = (delta: number, maxCap?: number) => {
+    setWaterGlasses((w) => {
+      const rawNext = Math.max(0, w + delta);
+      const next = maxCap !== undefined ? Math.min(rawNext, maxCap) : rawNext;
+      try {
+        window.localStorage.setItem(waterStorageKey, String(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
 
   React.useEffect(() => {
     if (!expandedMeal && plan?.meals[0]?.id) {
@@ -187,7 +215,7 @@ Ver Planes Disponibles
             <div className="mt-2 flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => setWaterGlasses((w) => Math.max(0, w - 1))}
+                onClick={() => updateWater(-1)}
                 aria-label="Quitar 1 vaso de agua"
                 disabled={waterGlasses === 0}
                 className="flex h-8 w-8 items-center justify-center rounded-lg border border-sky-500/40 bg-[#060607] text-sky-300 transition hover:bg-sky-500/20 disabled:opacity-40"
@@ -202,11 +230,7 @@ Ver Planes Disponibles
               </div>
               <button
                 type="button"
-                onClick={() =>
-                  setWaterGlasses((w) =>
-                    Math.min(w + 1, totalWaterTargetGlasses + 4)
-                  )
-                }
+                onClick={() => updateWater(1, totalWaterTargetGlasses + 4)}
                 aria-label="Sumar 1 vaso de agua"
                 className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-500 text-zinc-950 transition hover:bg-sky-400 active:scale-95"
               >

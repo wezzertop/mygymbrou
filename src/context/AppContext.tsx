@@ -1,7 +1,7 @@
 "use client";
 
-import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { getLocalIsoDate } from "@/lib/date-utils";
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { getLocalIsoDate, getTimeZoneIsoDate } from "@/lib/date-utils";
 import {
   AdPlacement,
   AppNotification,
@@ -14,6 +14,7 @@ import {
   CoachStudentRelation,
   CoachSubscriptionPlan,
   ExerciseLibraryItem,
+  ExerciseProgressLog,
   IdentityDocumentType,
   InitialMeasurementsInput,
   InviteStatus,
@@ -87,11 +88,13 @@ interface AppState {
   assessments: BodyAssessment[];
   workouts: WorkoutPlan[];
   workoutLogs: WorkoutSessionLog[];
+  exerciseProgressLogs: ExerciseProgressLog[];
   nutritionPlans: NutritionPlan[];
   appointments: Appointment[];
   notifications: AppNotification[];
   ads: AdPlacement[];
   completedExercises: Record<string, boolean>;
+  completedSetsByExercise: Record<string, number[]>;
   completedMeals: Record<string, boolean>;
   exerciseLoads: Record<string, string>;
   userReports: UserReport[];
@@ -195,11 +198,13 @@ const demoInitialState: AppState = {
   assessments: DEMO_ASSESSMENTS,
   workouts: DEMO_WORKOUTS,
   workoutLogs: DEMO_WORKOUT_LOGS,
+  exerciseProgressLogs: [],
   nutritionPlans: DEMO_NUTRITION_PLANS,
   appointments: DEMO_APPOINTMENTS,
   notifications: DEMO_NOTIFICATIONS,
   ads: DEMO_ADS,
   completedExercises: {},
+  completedSetsByExercise: {},
   completedMeals: {},
   exerciseLoads: {},
   userReports: DEMO_REPORTS,
@@ -245,11 +250,13 @@ const emptyRealState: AppState = {
   assessments: [],
   workouts: [],
   workoutLogs: [],
+  exerciseProgressLogs: [],
   nutritionPlans: [],
   appointments: [],
   notifications: [],
   ads: DEMO_ADS,
   completedExercises: {},
+  completedSetsByExercise: {},
   completedMeals: {},
   exerciseLoads: {},
   userReports: [],
@@ -267,7 +274,17 @@ interface AppContextValue extends AppState {
   completeOnboarding: (role: "coach" | "student", skipped?: boolean) => void;
   resetOnboarding: (role: "coach" | "student") => void;
   updateCoachSaasPlan: (tier: SaasPlanTier) => void;
-  setExerciseLoad: (exerciseId: string, load: string) => void;
+  setExerciseLoad: (
+    exerciseId: string,
+    load: string,
+    meta?: { workoutDayId?: string; exerciseName?: string; dateIso?: string }
+  ) => void;
+  toggleExerciseSet: (
+    exerciseId: string,
+    setNum: number,
+    totalSets: number,
+    meta?: { workoutDayId?: string; exerciseName?: string; dateIso?: string }
+  ) => void;
   submitUserReport: (input: {
     reported_user_id?: string;
     reported_user_name: string;
@@ -366,12 +383,20 @@ interface AppContextValue extends AppState {
   assignWorkoutToStudent: (templateId: string, studentId: string) => void;
   logWorkoutCompleted: (input: {
     student_id: string;
+    workout_id?: string;
+    workout_title?: string;
     workout_day_id: string;
     workout_day_title: string;
     completed_date?: string;
     exercises_completed: number;
     total_exercises: number;
-  }) => WorkoutSessionLog;
+    completed_sets_total?: number;
+  }) => Promise<{
+    ok: boolean;
+    log: WorkoutSessionLog;
+    coachNotified?: boolean;
+    error?: string;
+  }>;
   addNutritionPlan: (plan: Omit<NutritionPlan, "id" | "created_at">) => NutritionPlan;
   assignNutritionToStudent: (templateId: string, studentId: string) => void;
   addAppointment: (apt: Omit<Appointment, "id" | "created_at">) => Appointment;
@@ -384,7 +409,10 @@ interface AppContextValue extends AppState {
   }) => void;
   markNotificationRead: (id: string) => void;
   markAllNotificationsRead: (userId: string) => void;
-  toggleExerciseComplete: (exerciseId: string) => void;
+  toggleExerciseComplete: (
+    exerciseId: string,
+    meta?: { workoutDayId?: string; exerciseName?: string; dateIso?: string }
+  ) => void;
   toggleMealComplete: (mealId: string) => void;
   updateCoachProfile: (updates: Partial<Profile>) => void;
   updateStudentProfile: (updates: Partial<Profile>) => void;
@@ -478,6 +506,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     role: "coach" | "student";
     nonce: number;
   } | null>(null);
+  const loadDebounceTimersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const stateRef = useRef(state);
+  stateRef.current = state;
 
   // Load real data from Supabase for the currently authenticated user (strictly isolated by RLS)
   const loadRealUserData = useCallback(async () => {
@@ -495,6 +526,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
 
     setAuthUserId(user.id);
+    const todayMxIso = getTimeZoneIsoDate(new Date(), "America/Mexico_City");
 
     const [
       profileRes,
@@ -511,6 +543,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       publicCoachesRes,
       workoutsApiData,
       nutritionApiData,
+      workoutLogsApiData,
       followsRes,
       statusesRes,
       statusViewsRes,
@@ -565,6 +598,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       fetch("/api/nutrition")
         .then((r) => (r.ok ? r.json() : { nutritionPlans: [] }))
         .catch(() => ({ nutritionPlans: [] })),
+      fetch(`/api/workout-logs?date=${encodeURIComponent(todayMxIso)}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null),
       Promise.resolve(
         supabase
           .from("user_follows")
@@ -956,17 +992,44 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         nutritionPlans: loadedNutritionPlans,
         appointments: mappedAppointments,
         notifications: (notificationsRes.data || []) as AppNotification[],
-        workoutLogs: (logsRes.data || []).map((l) => ({
-          id: l.id,
-          student_id: l.student_id,
-          workout_day_id: l.workout_day_id,
-          workout_day_title: l.notes || "Sesión completada",
-          completed_date: l.completed_date,
-          status: l.status || "completed",
-          exercises_completed: l.completed_sets || 1,
-          total_exercises: l.completed_sets || 1,
-          created_at: l.created_at,
-        })),
+        workoutLogs: Array.isArray(workoutLogsApiData?.sessionLogs)
+          ? (workoutLogsApiData.sessionLogs as WorkoutSessionLog[])
+          : (logsRes.data || [])
+              .filter((l) => !l.workout_exercise_id)
+              .map((l) => ({
+                id: l.id,
+                student_id: l.student_id,
+                workout_day_id: l.workout_day_id,
+                workout_day_title: l.workout_day_title || l.notes || "Sesión completada",
+                completed_date: l.completed_date,
+                status: l.status || "completed",
+                exercises_completed: l.completed_sets || 1,
+                total_exercises: l.total_exercises || l.completed_sets || 1,
+                created_at: l.created_at,
+              })),
+        exerciseProgressLogs: Array.isArray(workoutLogsApiData?.exerciseLogs)
+          ? (workoutLogsApiData.exerciseLogs as ExerciseProgressLog[])
+          : [],
+        completedExercises:
+          workoutLogsApiData?.todayCompletedExercises &&
+          typeof workoutLogsApiData.todayCompletedExercises === "object"
+            ? (workoutLogsApiData.todayCompletedExercises as Record<string, boolean>)
+            : {},
+        completedSetsByExercise:
+          workoutLogsApiData?.todayCompletedSets &&
+          typeof workoutLogsApiData.todayCompletedSets === "object"
+            ? (workoutLogsApiData.todayCompletedSets as Record<string, number[]>)
+            : {},
+        exerciseLoads:
+          workoutLogsApiData?.exerciseLoads &&
+          typeof workoutLogsApiData.exerciseLoads === "object"
+            ? (workoutLogsApiData.exerciseLoads as Record<string, string>)
+            : {},
+        completedMeals:
+          workoutLogsApiData?.todayCompletedMeals &&
+          typeof workoutLogsApiData.todayCompletedMeals === "object"
+            ? (workoutLogsApiData.todayCompletedMeals as Record<string, boolean>)
+            : {},
       };
     });
     setHydrated(true);
@@ -1792,7 +1855,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       authUserRole === "student"
         ? assessment.coach_id ||
           activeRelForStudent?.coach_id ||
-          state.coachProfile.id
+          state.coachProfile.id ||
+          assessment.student_id
         : authUserId || assessment.coach_id;
 
     // Defensa en profundidad: máximo 1 evaluación antropométrica al mes por alumno en Plan Free
@@ -2143,23 +2207,32 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const logWorkoutCompleted: AppContextValue["logWorkoutCompleted"] = (input) => {
-    const today = input.completed_date || getLocalIsoDate();
+  const logWorkoutCompleted: AppContextValue["logWorkoutCompleted"] = async (
+    input
+  ) => {
+    const today =
+      input.completed_date ||
+      getTimeZoneIsoDate(new Date(), "America/Mexico_City");
     const logStatus =
-      input.exercises_completed >= input.total_exercises
+      input.exercises_completed >= Math.max(input.total_exercises, 1)
         ? "completed"
         : "partial";
-    const log: WorkoutSessionLog = {
-      id: uid("wlog"),
+    const tempId = uid("wlog");
+    const optimisticLog: WorkoutSessionLog = {
+      id: tempId,
       student_id: input.student_id,
+      workout_id: input.workout_id,
+      workout_title: input.workout_title,
       workout_day_id: input.workout_day_id,
       workout_day_title: input.workout_day_title,
       completed_date: today,
       status: logStatus,
       exercises_completed: input.exercises_completed,
-      total_exercises: input.total_exercises,
+      total_exercises: Math.max(input.total_exercises, 1),
+      completed_sets_total: input.completed_sets_total,
       created_at: new Date().toISOString(),
     };
+
     setState((prev) => {
       const filtered = prev.workoutLogs.filter(
         (l) =>
@@ -2171,7 +2244,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       );
       return {
         ...prev,
-        workoutLogs: [log, ...filtered],
+        workoutLogs: [optimisticLog, ...filtered],
       };
     });
 
@@ -2179,41 +2252,80 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
         input.workout_day_id
       );
-    if (!isDemoMode && isUuid) {
-      const supabase = createClient();
-      supabase
-        .from("workout_logs")
-        .select("id")
-        .eq("student_id", input.student_id)
-        .eq("workout_day_id", input.workout_day_id)
-        .eq("completed_date", today)
-        .maybeSingle()
-        .then(async ({ data: existing }) => {
-          if (existing?.id) {
-            const { error } = await supabase
-              .from("workout_logs")
-              .update({
-                status: logStatus,
-                completed_sets: input.exercises_completed,
-                notes: input.workout_day_title,
-              })
-              .eq("id", existing.id);
-            if (error) console.error("[logWorkoutCompleted update] error:", error.message);
-          } else {
-            const { error } = await supabase.from("workout_logs").insert({
-              student_id: input.student_id,
-              workout_day_id: input.workout_day_id,
-              completed_date: today,
-              status: logStatus,
-              completed_sets: input.exercises_completed,
-              notes: input.workout_day_title,
-            });
-            if (error) console.error("[logWorkoutCompleted insert] error:", error.message);
-          }
+
+    if (isDemoMode || !isUuid) {
+      // Demo mode: also create local Coach notification
+      const activeRel = stateRef.current.students.find(
+        (s) =>
+          s.student_id === input.student_id && s.invite_status === "active"
+      );
+      const targetCoachId = activeRel?.coach_id || stateRef.current.coachProfile.id;
+      if (targetCoachId && targetCoachId !== input.student_id) {
+        pushNotification({
+          user_id: targetCoachId,
+          title: `${stateRef.current.studentProfile.full_name || "Tu alumno"} concluyó su rutina`,
+          message: `${stateRef.current.studentProfile.full_name || "Tu alumno"} completó "${input.workout_title || "Rutina"} · ${input.workout_day_title}" el ${today} (${input.exercises_completed}/${Math.max(input.total_exercises, 1)} ejercicios).`,
+          type: "workout",
         });
+      }
+      return {
+        ok: true,
+        log: optimisticLog,
+        coachNotified: Boolean(targetCoachId && targetCoachId !== input.student_id),
+      };
     }
 
-    return log;
+    try {
+      const res = await fetch("/api/workout-logs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "complete_session",
+          completed_date: today,
+          workout_id: input.workout_id,
+          workout_title: input.workout_title,
+          workout_day_id: input.workout_day_id,
+          workout_day_title: input.workout_day_title,
+          exercises_completed: input.exercises_completed,
+          total_exercises: Math.max(input.total_exercises, 1),
+          completed_sets_total: input.completed_sets_total,
+        }),
+      });
+      const payload = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        log?: WorkoutSessionLog;
+        coachNotified?: boolean;
+        error?: string;
+      };
+
+      if (!res.ok || !payload.ok) {
+        const errMsg =
+          payload.error || "No se pudo guardar la rutina en el servidor.";
+        console.error("[logWorkoutCompleted] server error:", errMsg);
+        return { ok: false, log: optimisticLog, error: errMsg };
+      }
+
+      const persistedLog = payload.log || optimisticLog;
+      setState((prev) => ({
+        ...prev,
+        workoutLogs: prev.workoutLogs.map((l) =>
+          l.id === tempId ? persistedLog : l
+        ),
+      }));
+
+      return {
+        ok: true,
+        log: persistedLog,
+        coachNotified: Boolean(payload.coachNotified),
+      };
+    } catch (err) {
+      console.error("[logWorkoutCompleted] network error:", err);
+      return {
+        ok: false,
+        log: optimisticLog,
+        error: "Error de conexión al guardar la rutina.",
+      };
+    }
   };
 
   const addNutritionPlan: AppContextValue["addNutritionPlan"] = (plan) => {
@@ -2467,24 +2579,214 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const toggleExerciseComplete = (exerciseId: string) => {
+  const resolveExerciseMeta = (
+    exerciseId: string,
+    meta?: { workoutDayId?: string; exerciseName?: string; dateIso?: string }
+  ) => {
+    let dayId = meta?.workoutDayId;
+    let exName = meta?.exerciseName;
+    if (!dayId || !exName) {
+      for (const w of stateRef.current.workouts) {
+        for (const d of w.days) {
+          const found = d.exercises.find((e) => e.id === exerciseId);
+          if (found) {
+            dayId = dayId || d.id;
+            exName = exName || found.name;
+            break;
+          }
+        }
+        if (dayId && exName) break;
+      }
+    }
+    const dateIso =
+      meta?.dateIso || getTimeZoneIsoDate(new Date(), "America/Mexico_City");
+    return { workoutDayId: dayId, exerciseName: exName || "Ejercicio", dateIso };
+  };
+
+  const syncExerciseProgressToServer = (payload: {
+    exerciseId: string;
+    workoutDayId?: string;
+    exerciseName: string;
+    dateIso: string;
+    completedSetsList: number[];
+    weightUsed: string;
+    isCompleted: boolean;
+  }) => {
+    const studentId = authUserId || stateRef.current.studentProfile.id;
+    // Keep exerciseProgressLogs up-to-date in memory for Progress view
+    if (studentId && payload.workoutDayId) {
+      setState((prev) => {
+        const existingIdx = prev.exerciseProgressLogs.findIndex(
+          (l) =>
+            l.student_id === studentId &&
+            l.workout_exercise_id === payload.exerciseId &&
+            l.completed_date === payload.dateIso
+        );
+        const updatedEntry: ExerciseProgressLog = {
+          id:
+            existingIdx >= 0
+              ? prev.exerciseProgressLogs[existingIdx].id
+              : uid("exlog"),
+          student_id: studentId,
+          workout_day_id: payload.workoutDayId!,
+          workout_exercise_id: payload.exerciseId,
+          exercise_name: payload.exerciseName,
+          completed_date: payload.dateIso,
+          completed_sets: payload.completedSetsList.length,
+          completed_sets_list: payload.completedSetsList,
+          weight_used: payload.weightUsed || undefined,
+          is_completed: payload.isCompleted,
+          created_at: new Date().toISOString(),
+        };
+        const nextList =
+          existingIdx >= 0
+            ? prev.exerciseProgressLogs.map((l, i) =>
+                i === existingIdx ? updatedEntry : l
+              )
+            : [updatedEntry, ...prev.exerciseProgressLogs];
+        return { ...prev, exerciseProgressLogs: nextList };
+      });
+    }
+
+    const uuidRegex =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (
+      isDemoMode ||
+      !payload.workoutDayId ||
+      !uuidRegex.test(payload.workoutDayId) ||
+      !uuidRegex.test(payload.exerciseId)
+    ) {
+      return;
+    }
+
+    fetch("/api/workout-logs", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "upsert_exercise_progress",
+        completed_date: payload.dateIso,
+        workout_day_id: payload.workoutDayId,
+        workout_exercise_id: payload.exerciseId,
+        exercise_name: payload.exerciseName,
+        completed_sets_list: payload.completedSetsList,
+        weight_used: payload.weightUsed,
+        is_completed: payload.isCompleted,
+      }),
+    })
+      .then(async (res) => {
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          console.error(
+            "[syncExerciseProgressToServer] error:",
+            err?.error || res.statusText
+          );
+        }
+      })
+      .catch((err) =>
+        console.error("[syncExerciseProgressToServer] network error:", err)
+      );
+  };
+
+  const toggleExerciseComplete: AppContextValue["toggleExerciseComplete"] = (
+    exerciseId,
+    meta
+  ) => {
+    const nextDone = !stateRef.current.completedExercises[exerciseId];
+    const currentSets = stateRef.current.completedSetsByExercise[exerciseId] || [];
+    const currentWeight = stateRef.current.exerciseLoads[exerciseId] || "";
+    const resolved = resolveExerciseMeta(exerciseId, meta);
+
     setState((prev) => ({
       ...prev,
       completedExercises: {
         ...prev.completedExercises,
-        [exerciseId]: !prev.completedExercises[exerciseId],
+        [exerciseId]: nextDone,
       },
     }));
+
+    syncExerciseProgressToServer({
+      exerciseId,
+      workoutDayId: resolved.workoutDayId,
+      exerciseName: resolved.exerciseName,
+      dateIso: resolved.dateIso,
+      completedSetsList: currentSets,
+      weightUsed: currentWeight,
+      isCompleted: nextDone,
+    });
+  };
+
+  const toggleExerciseSet: AppContextValue["toggleExerciseSet"] = (
+    exerciseId,
+    setNum,
+    totalSets,
+    meta
+  ) => {
+    const currentSets =
+      stateRef.current.completedSetsByExercise[exerciseId] || [];
+    const nextSets = currentSets.includes(setNum)
+      ? currentSets.filter((n) => n !== setNum)
+      : [...currentSets, setNum].sort((a, b) => a - b);
+    const currentDone = Boolean(stateRef.current.completedExercises[exerciseId]);
+    const nextDone =
+      nextSets.length >= Math.max(1, totalSets) ? true : currentDone;
+    const currentWeight = stateRef.current.exerciseLoads[exerciseId] || "";
+    const resolved = resolveExerciseMeta(exerciseId, meta);
+
+    setState((prev) => ({
+      ...prev,
+      completedSetsByExercise: {
+        ...prev.completedSetsByExercise,
+        [exerciseId]: nextSets,
+      },
+      completedExercises:
+        nextDone !== currentDone
+          ? { ...prev.completedExercises, [exerciseId]: nextDone }
+          : prev.completedExercises,
+    }));
+
+    syncExerciseProgressToServer({
+      exerciseId,
+      workoutDayId: resolved.workoutDayId,
+      exerciseName: resolved.exerciseName,
+      dateIso: resolved.dateIso,
+      completedSetsList: nextSets,
+      weightUsed: currentWeight,
+      isCompleted: nextDone,
+    });
   };
 
   const toggleMealComplete = (mealId: string) => {
+    const nextCompleted = !stateRef.current.completedMeals[mealId];
     setState((prev) => ({
       ...prev,
       completedMeals: {
         ...prev.completedMeals,
-        [mealId]: !prev.completedMeals[mealId],
+        [mealId]: nextCompleted,
       },
     }));
+
+    const uuidRegex =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (!isDemoMode && uuidRegex.test(mealId)) {
+      const todayIso = getTimeZoneIsoDate(new Date(), "America/Mexico_City");
+      fetch("/api/workout-logs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "toggle_meal",
+          meal_item_id: mealId,
+          meal_completed: nextCompleted,
+          completed_date: todayIso,
+        }),
+      })
+        .then(async (res) => {
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            console.error("[toggleMealComplete] error:", err?.error || res.statusText);
+          }
+        })
+        .catch((err) => console.error("[toggleMealComplete] network error:", err));
+    }
   };
 
   const updateCoachProfile = (updates: Partial<Profile>) => {
@@ -3042,7 +3344,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
-  const setExerciseLoad = (exerciseId: string, load: string) => {
+  const setExerciseLoad: AppContextValue["setExerciseLoad"] = (
+    exerciseId,
+    load,
+    meta
+  ) => {
     setState((prev) => ({
       ...prev,
       exerciseLoads: {
@@ -3050,6 +3356,26 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         [exerciseId]: load,
       },
     }));
+
+    const existingTimer = loadDebounceTimersRef.current[exerciseId];
+    if (existingTimer) clearTimeout(existingTimer);
+    loadDebounceTimersRef.current[exerciseId] = setTimeout(() => {
+      const resolved = resolveExerciseMeta(exerciseId, meta);
+      const currentSets =
+        stateRef.current.completedSetsByExercise[exerciseId] || [];
+      const currentDone = Boolean(
+        stateRef.current.completedExercises[exerciseId]
+      );
+      syncExerciseProgressToServer({
+        exerciseId,
+        workoutDayId: resolved.workoutDayId,
+        exerciseName: resolved.exerciseName,
+        dateIso: resolved.dateIso,
+        completedSetsList: currentSets,
+        weightUsed: load,
+        isCompleted: currentDone,
+      });
+    }, 550);
   };
 
   const refreshData = async () => {
@@ -3358,6 +3684,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         resetOnboarding,
         updateCoachSaasPlan,
         setExerciseLoad,
+        toggleExerciseSet,
         submitUserReport,
         updateReportStatus,
         issueSanction,
