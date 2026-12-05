@@ -23,15 +23,9 @@ export default function StudentAppointmentsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-400">
-          Seguimiento con tu Coach
-        </span>
-        <h1 className="text-2xl font-extrabold text-white">Mis Citas</h1>
-        <p className="text-xs text-zinc-400">
-          Evaluaciones presenciales, toma de medidas y sesiones de revisión.
-        </p>
-      </div>
+      <h1 className="text-xl font-bold tracking-tight text-white sm:text-2xl">
+        Mis Citas
+      </h1>
 
       {/* Featured Next Appointment */}
       {nextApt ? (

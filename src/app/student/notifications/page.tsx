@@ -44,12 +44,9 @@ export default function StudentNotificationsPage() {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-extrabold text-white">Notificaciones</h1>
-          <p className="text-xs text-zinc-400">
-            Avisos de tu coach sobre rutinas, dietas, evaluaciones y citas.
-          </p>
-        </div>
+        <h1 className="text-xl font-bold tracking-tight text-white sm:text-2xl">
+          Notificaciones
+        </h1>
 
         {unreadCount > 0 && (
           <button

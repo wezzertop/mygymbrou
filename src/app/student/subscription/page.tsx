@@ -97,29 +97,21 @@ export default function StudentSubscriptionPage() {
     return (
       <div className="space-y-6">
         <PendingCoachInvitesBanner />
-        <div>
-          <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-400">
-            Modo Independiente
-          </span>
-          <h1 className="text-2xl font-extrabold text-white">
-            Mi Suscripción y Coach
-          </h1>
-          <p className="text-xs text-zinc-400">
-            Actualmente entrenas por tu cuenta sin un Coach activo vinculado.
-          </p>
-        </div>
+        <h1 className="text-xl font-bold tracking-tight text-white sm:text-2xl">
+          Mi Plan
+        </h1>
 
-        <section className="rounded-2xl border border-white/[0.08] bg-[#0e0f12] p-6 space-y-4">
+        <section className="space-y-4 rounded-2xl border border-white/[0.08] bg-[#0e0f12] p-5">
           <div className="flex items-start gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-400">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-400">
               <Sparkles className="h-5 w-5" />
             </div>
             <div>
-              <h2 className="text-base font-bold text-white">
-                Entrena libre o vincula a tu Coach cuando quieras
+              <h2 className="text-sm font-bold text-white">
+                Modo Independiente
               </h2>
-              <p className="mt-1 text-xs leading-relaxed text-zinc-400">
-                Puedes armar tus propias rutinas visuales y registrar tus avances gratis, o explorar el directorio de Coaches verificados y aceptar invitaciones desde tu cuenta.
+              <p className="mt-0.5 text-xs text-zinc-400">
+                Entrena con tus rutinas propias gratis o vincula un Coach cuando quieras.
               </p>
             </div>
           </div>
@@ -146,18 +138,9 @@ export default function StudentSubscriptionPage() {
   return (
     <div className="space-y-6">
       <PendingCoachInvitesBanner />
-      <div>
-        <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-400">
-          Membresía y Beneficios
-        </span>
-        <h1 className="text-2xl font-extrabold text-white">
-          Mi Plan con {coachProfile.full_name}
-        </h1>
-        <p className="text-xs text-zinc-400">
-          Consulta tus módulos activos, días restantes y opciones para subir de
-          nivel.
-        </p>
-      </div>
+      <h1 className="text-xl font-bold tracking-tight text-white sm:text-2xl">
+        Mi Plan · {coachProfile.full_name}
+      </h1>
 
       {/* Active Plan Strategic Card */}
       <section className="relative overflow-hidden rounded-xl border border-white/[0.08] bg-[#0e0f12] p-6 shadow-2xl">

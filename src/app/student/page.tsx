@@ -306,7 +306,7 @@ export default function StudentDailyHomePage() {
       {/* Dynamic Cover + Motivational Quote Header */}
       <DynamicBannerHeader
         role="student"
-        eyebrow="Resumen de hoy"
+        eyebrow="Hoy"
         title={`Hola, ${firstName}`}
         actions={
           <>
@@ -438,7 +438,7 @@ export default function StudentDailyHomePage() {
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-1.5">
                 <h2 className="text-base font-semibold tracking-tight text-white transition group-hover:text-emerald-300">
-                  Mi Entrenamiento de Hoy
+                  Entrenamiento
                 </h2>
                 {activeWorkout && (
                   <span
@@ -451,12 +451,12 @@ export default function StudentDailyHomePage() {
                     {isPersonalToday ? (
                       <>
                         <Sparkles className="h-2.5 w-2.5" />
-                        Mi Rutina
+                        Propia
                       </>
                     ) : (
                       <>
                         <UserCheck className="h-2.5 w-2.5" />
-                        Del Coach
+                        Coach
                       </>
                     )}
                   </span>
@@ -469,19 +469,19 @@ export default function StudentDailyHomePage() {
                         : "bg-white/[0.06] text-zinc-400"
                     }`}
                   >
-                    {isScheduledForToday ? "Toca hoy" : "Descanso programado"}
+                    {isScheduledForToday ? "Hoy" : "Descanso"}
                   </span>
                 )}
               </div>
               <p className="truncate text-xs text-zinc-400">
                 {todayDay && activeWorkout
                   ? `${activeWorkout.title} · ${todayDay.title}`
-                  : "Sin rutina asignada"}
+                  : "Sin rutina activa"}
               </p>
             </div>
           </div>
           <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs font-medium text-zinc-400 transition group-hover:text-white">
-            Ver rutina
+            Abrir
             <ArrowUpRight className="h-3.5 w-3.5" />
           </span>
         </Link>
@@ -542,7 +542,7 @@ export default function StudentDailyHomePage() {
             <div>
               <div className="mb-2 flex items-center justify-between text-xs">
                 <span className="text-zinc-400">
-                  Progreso · {workoutCompletedCount}/{workoutTotal} ejercicios
+                  {workoutCompletedCount}/{workoutTotal} ejercicios
                 </span>
                 <span className="font-semibold tabular-nums text-emerald-400">
                   {workoutPct}%
@@ -594,7 +594,7 @@ export default function StudentDailyHomePage() {
                           {ex.name}
                         </p>
                         <p className="text-xs text-zinc-500">
-                          {ex.sets} × {ex.reps} · {ex.rest_seconds}s descanso
+                          {ex.sets} × {ex.reps} · {ex.rest_seconds}s
                           {ex.target_weight_or_rpe
                             ? ` · ${ex.target_weight_or_rpe}`
                             : ""}
@@ -646,12 +646,10 @@ export default function StudentDailyHomePage() {
                 <Trophy className="h-4 w-4" />
               )}
               {savingWorkout
-                ? "Guardando y sincronizando..."
+                ? "Guardando..."
                 : sessionLoggedToday
-                ? "Entrenamiento de hoy concluido (Actualizar)"
-                : relation && !isPersonalToday
-                ? "Concluir sesión y notificar al Coach"
-                : "Concluir y guardar sesión de hoy"}
+                ? "Sesión concluida ✓"
+                : "Concluir sesión"}
             </button>
           </>
         ) : (
@@ -691,15 +689,15 @@ export default function StudentDailyHomePage() {
             </div>
             <div className="min-w-0">
               <h2 className="text-base font-semibold tracking-tight text-white transition group-hover:text-emerald-300">
-                Mis Comidas de Hoy
+                Comidas
               </h2>
               <p className="truncate text-xs text-zinc-400">
-                {activeDiet ? activeDiet.title : "Sin plan nutricional activo"}
+                {activeDiet ? activeDiet.title : "Sin plan activo"}
               </p>
             </div>
           </div>
           <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs font-medium text-zinc-400 transition group-hover:text-white">
-            Ver dieta
+            Abrir
             <ArrowUpRight className="h-3.5 w-3.5" />
           </span>
         </Link>

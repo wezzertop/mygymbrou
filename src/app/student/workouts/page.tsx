@@ -618,11 +618,6 @@ function StudentWorkoutsContent() {
             <h1 className="text-lg font-bold tracking-tight text-white sm:text-2xl">
               Rutinas
             </h1>
-            <p className="hidden text-xs text-zinc-400 sm:block">
-              {hasLinkedCoach
-                ? "Alterna entre las rutinas de tu coach y tus rutinas propias."
-                : "Entrena con tus rutinas personales o vincula un coach cuando quieras."}
-            </p>
           </div>
 
           {/* Desktop-only quick create / find coach actions (on mobile lives inside FAB +) */}
@@ -820,13 +815,13 @@ function StudentWorkoutsContent() {
             </div>
             <h2 className="mt-3 text-base font-bold text-white">
               {hasLinkedCoach
-                ? "Tu coach aún no ha asignado una rutina"
-                : "Aún no tienes un coach vinculado"}
+                ? "Sin rutina del Coach aún"
+                : "Sin Coach vinculado"}
             </h2>
-            <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-zinc-400">
+            <p className="mx-auto mt-1 max-w-sm text-xs text-zinc-400">
               {hasLinkedCoach
-                ? "Cuando tu entrenador publique tu rutina aparecerá aquí con todas sus indicaciones. Mientras tanto puedes armar tu propia rutina."
-                : "Entrena a tu ritmo creando tu propia rutina o vincula un coach del directorio cuando lo desees."}
+                ? "Aparecerá aquí en cuanto tu Coach la publique."
+                : "Crea tu rutina propia o vincula un Coach."}
             </p>
             <div className="mt-5 flex flex-wrap justify-center gap-2">
               <Button
@@ -861,11 +856,10 @@ function StudentWorkoutsContent() {
               <Dumbbell className="h-5 w-5" />
             </div>
             <h2 className="mt-3 text-base font-bold text-white">
-              Crea tu propia rutina personalizada
+              Crea tu rutina personal
             </h2>
-            <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-zinc-400">
-              Elige ejercicios del catálogo visual, define tus días, series,
-              descansos y notas. Se guardan aparte de las rutinas de tu coach.
+            <p className="mx-auto mt-1 max-w-sm text-xs text-zinc-400">
+              Armada con el catálogo visual y separada de las de tu Coach.
             </p>
             <div className="mt-5 flex flex-wrap justify-center gap-2">
               <Button
@@ -1350,31 +1344,6 @@ function StudentWorkoutsContent() {
                           >
                             {ex.name}
                           </h4>
-
-                          {/* Primary & Secondary Muscle Tags */}
-                          {(resolvedPrimaryMuscles.length > 0 ||
-                            resolvedSecondaryMuscles.length > 0) && (
-                            <div className="flex flex-wrap items-center gap-1 pt-0.5">
-                              {resolvedPrimaryMuscles.map((m) => (
-                                <span
-                                  key={`pri-${m}`}
-                                  className="rounded-md border border-emerald-500/25 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300"
-                                >
-                                  Principal: {m}
-                                </span>
-                              ))}
-                              {resolvedSecondaryMuscles
-                                .slice(0, 3)
-                                .map((m) => (
-                                  <span
-                                    key={`sec-${m}`}
-                                    className="rounded-md border border-white/10 bg-white/[0.03] px-1.5 py-0.5 text-[10px] font-medium text-zinc-400"
-                                  >
-                                    Sec: {m}
-                                  </span>
-                                ))}
-                            </div>
-                          )}
                         </div>
 
                         <button
@@ -1447,7 +1416,7 @@ function StudentWorkoutsContent() {
                                 : "text-zinc-500"
                             }`}
                           >
-                            {ex.target_weight_or_rpe || "A criterio"}
+                            {ex.target_weight_or_rpe || "—"}
                           </span>
                         </div>
                       </div>
@@ -1525,8 +1494,10 @@ function StudentWorkoutsContent() {
                         </div>
                       </div>
 
-                      {/* Expandable Technical Instructions in Spanish */}
-                      {resolvedInstructions && (
+                      {/* Expandable Technical Instructions & Muscles */}
+                      {(resolvedInstructions ||
+                        resolvedPrimaryMuscles.length > 0 ||
+                        resolvedSecondaryMuscles.length > 0) && (
                         <div>
                           <button
                             type="button"
@@ -1538,9 +1509,7 @@ function StudentWorkoutsContent() {
                             }
                             className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-400 hover:text-emerald-300"
                           >
-                            {showInstr
-                              ? "Ocultar técnica paso a paso"
-                              : "Ver técnica paso a paso"}
+                            {showInstr ? "Ocultar técnica" : "Técnica y músculos"}
                             {showInstr ? (
                               <ChevronUp className="h-3.5 w-3.5" />
                             ) : (
@@ -1548,9 +1517,36 @@ function StudentWorkoutsContent() {
                             )}
                           </button>
                           {showInstr && (
-                            <p className="mt-2 whitespace-pre-line rounded-xl border border-white/[0.08] bg-[#060607] p-3 text-xs leading-relaxed text-zinc-300">
-                              {resolvedInstructions}
-                            </p>
+                            <div className="mt-2 space-y-2 rounded-xl border border-white/[0.08] bg-[#060607] p-3 text-xs leading-relaxed text-zinc-300">
+                              {(resolvedPrimaryMuscles.length > 0 ||
+                                resolvedSecondaryMuscles.length > 0) && (
+                                <div className="flex flex-wrap items-center gap-1">
+                                  {resolvedPrimaryMuscles.map((m) => (
+                                    <span
+                                      key={`pri-${m}`}
+                                      className="rounded-md border border-emerald-500/25 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300"
+                                    >
+                                      {m}
+                                    </span>
+                                  ))}
+                                  {resolvedSecondaryMuscles
+                                    .slice(0, 3)
+                                    .map((m) => (
+                                      <span
+                                        key={`sec-${m}`}
+                                        className="rounded-md border border-white/10 bg-white/[0.03] px-1.5 py-0.5 text-[10px] font-medium text-zinc-400"
+                                      >
+                                        {m}
+                                      </span>
+                                    ))}
+                                </div>
+                              )}
+                              {resolvedInstructions && (
+                                <p className="whitespace-pre-line">
+                                  {resolvedInstructions}
+                                </p>
+                              )}
+                            </div>
                           )}
                         </div>
                       )}
@@ -1578,12 +1574,10 @@ function StudentWorkoutsContent() {
               <CheckCircle2 className="h-5 w-5" />
             )}
             {savingSession
-              ? "Guardando rutina y sincronizando..."
+              ? "Guardando..."
               : alreadyLoggedToday
-              ? "Rutina Concluida Hoy (Actualizar registro)"
-              : hasLinkedCoach && !isPersonalActive
-              ? "Concluir Rutina de Hoy y Notificar al Coach"
-              : "Concluir y Guardar Rutina de Hoy"}
+              ? "Rutina concluida hoy ✓"
+              : "Concluir rutina de hoy"}
           </button>
 
           {/* Discreet Post-Workout Ad Banner */}

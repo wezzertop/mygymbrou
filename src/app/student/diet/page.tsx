@@ -167,17 +167,15 @@ Ver Planes Disponibles
     <div className="space-y-6">
       <SectionVisualHeader
         imageSrc={plan.image_url || "/images/landing/nutrition-editorial.jpg"}
-        imageAlt={plan.title || "Plan nutricional saludable"}
-        eyebrow="Plan Nutricional"
+        imageAlt={plan.title || "Plan nutricional"}
+        eyebrow="Nutrición"
         title={plan.title}
-        subtitle={plan.notes || "Control diario de comidas, macros e hidratación."}
+        subtitle={plan.notes || undefined}
       />
 
       {activeRecord?.allergies && (
-        <div className="rounded-xl border border-rose-500/35 bg-rose-500/10 p-3.5 text-xs text-rose-200">
-          <strong className="font-bold text-rose-300">
-            Tus alergias / restricciones registradas:
-          </strong>{" "}
+        <div className="rounded-xl border border-rose-500/35 bg-rose-500/10 p-3 text-xs text-rose-200">
+          <strong className="font-bold text-rose-300">Alergias:</strong>{" "}
           {activeRecord.allergies}
         </div>
       )}
@@ -370,7 +368,7 @@ Ver Planes Disponibles
                     <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-3 text-zinc-300">
                       <p className="mb-1 flex items-center gap-1.5 font-semibold text-emerald-300">
                         <Repeat2 className="h-3.5 w-3.5" />
-                        Opciones de Intercambio
+                        Intercambios
                       </p>
                       <p className="leading-relaxed">{meal.exchange_options}</p>
                     </div>

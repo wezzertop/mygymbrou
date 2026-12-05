@@ -317,23 +317,17 @@ export default function StudentCalendarPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-400">
-            Agenda Sincronizada
-          </span>
-          <h1 className="text-2xl font-extrabold text-white">Mi Calendario</h1>
-          <p className="text-xs text-zinc-400">
-            Qué te toca hoy, rutinas cumplidas del mes, citas y fecha de corte.
-          </p>
-        </div>
+        <h1 className="text-xl font-bold tracking-tight text-white sm:text-2xl">
+          Calendario
+        </h1>
 
         <div className="flex flex-wrap items-center gap-2">
           <Link
             href="/student/appointments"
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-white/[0.08] bg-emerald-500/10 px-3.5 py-2 text-xs font-bold text-emerald-300 transition hover:bg-emerald-500/20"
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-white/[0.08] bg-emerald-500/10 px-3 py-2 text-xs font-bold text-emerald-300 transition hover:bg-emerald-500/20"
           >
             <CalendarDays className="h-3.5 w-3.5" />
-            Mis Citas
+            Citas
           </Link>
 
           <div className="flex rounded-xl border border-white/[0.08] bg-[#060607] p-1 text-xs font-bold">
@@ -346,7 +340,7 @@ export default function StudentCalendarPage() {
                   : "text-zinc-400 hover:text-white"
               }`}
             >
-              Mensual
+              Mes
             </button>
             <button
               type="button"
@@ -357,21 +351,21 @@ export default function StudentCalendarPage() {
                   : "text-zinc-400 hover:text-white"
               }`}
             >
-              Semanal
+              Semana
             </button>
           </div>
         </div>
       </div>
 
-      {/* ¿Qué me toca hoy? Banner */}
-      <section className="rounded-2xl border border-emerald-500/25 bg-gradient-to-br from-emerald-500/[0.09] via-[#0e0f12] to-[#0e0f12] p-4 sm:p-5">
+      {/* Hoy — Compact Card */}
+      <section className="rounded-2xl border border-emerald-500/25 bg-gradient-to-br from-emerald-500/[0.08] via-[#0e0f12] to-[#0e0f12] p-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="space-y-1">
+          <div className="min-w-0 space-y-1">
             <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-400">
               <Flame className="h-3.5 w-3.5" />
-              ¿Qué me toca hoy? ·{" "}
+              Hoy ·{" "}
               {new Date(`${todayIso}T12:00:00`).toLocaleDateString("es-MX", {
-                weekday: "long",
+                weekday: "short",
                 day: "numeric",
                 month: "short",
               })}
@@ -384,7 +378,7 @@ export default function StudentCalendarPage() {
                     key={`${entry.workout.id}-${entry.day.id}`}
                     className="flex flex-wrap items-center gap-2"
                   >
-                    <p className="text-sm font-extrabold text-white sm:text-base">
+                    <p className="text-sm font-bold text-white">
                       {entry.workout.title} · {entry.day.title}
                     </p>
                     <span
@@ -397,19 +391,19 @@ export default function StudentCalendarPage() {
                       {entry.isPersonal ? (
                         <>
                           <Sparkles className="h-2.5 w-2.5" />
-                          Mi Rutina
+                          Propia
                         </>
                       ) : (
                         <>
                           <UserCheck className="h-2.5 w-2.5" />
-                          Del Coach
+                          Coach
                         </>
                       )}
                     </span>
                     {entry.completedLog && (
                       <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
                         <CheckCircle2 className="h-3 w-3" />
-                        Concluida
+                        Lista
                       </span>
                     )}
                   </div>
@@ -417,21 +411,18 @@ export default function StudentCalendarPage() {
               </div>
             ) : todayInfo.completedCount > 0 ? (
               <p className="text-sm font-bold text-emerald-300">
-                ¡Ya registraste {todayInfo.completedCount} sesión(es) hoy!
+                {todayInfo.completedCount} sesión(es) completada(s) hoy
               </p>
             ) : (
               <div>
-                <p className="text-sm font-bold text-white">
-                  Hoy es día de descanso activo / recuperación
-                </p>
+                <p className="text-sm font-bold text-white">Día de descanso</p>
                 {nextUpcomingSession && (
                   <p className="mt-0.5 text-xs text-zinc-400">
-                    Próximo entreno:{" "}
+                    Siguiente:{" "}
                     <span className="font-semibold capitalize text-zinc-200">
                       {nextUpcomingSession.label}
                     </span>{" "}
-                    — {nextUpcomingSession.entry.workout.title} (
-                    {nextUpcomingSession.entry.day.title})
+                    · {nextUpcomingSession.entry.day.title}
                   </p>
                 )}
               </div>
@@ -445,19 +436,17 @@ export default function StudentCalendarPage() {
               }&workoutId=${todayInfo.scheduled[0].workout.id}&day=${
                 todayInfo.scheduled[0].dayIndex
               }`}
-              className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-emerald-500 px-4 text-xs font-extrabold text-zinc-950 transition hover:bg-emerald-400"
+              className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-emerald-500 px-4 text-xs font-extrabold text-zinc-950 transition hover:bg-emerald-400"
             >
-              {todayInfo.scheduled[0].completedLog
-                ? "Revisar rutina de hoy"
-                : "Abrir rutina de hoy"}
+              {todayInfo.scheduled[0].completedLog ? "Ver rutina" : "Entrenar"}
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           ) : (
             <Link
               href="/student/workouts"
-              className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.04] px-4 text-xs font-semibold text-white transition hover:border-white/30"
+              className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.04] px-3.5 text-xs font-semibold text-white transition hover:border-white/30"
             >
-              Ver mis rutinas
+              Rutinas
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           )}
@@ -466,37 +455,31 @@ export default function StudentCalendarPage() {
 
       {/* Monthly Summary Strip */}
       <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
-        <div className="rounded-xl border border-white/[0.08] bg-[#0e0f12] p-3.5">
+        <div className="rounded-xl border border-white/[0.08] bg-[#0e0f12] p-3">
           <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
-            Sesiones del mes
+            Hechas
           </p>
-          <p className="mt-1 text-xl font-black tabular-nums text-emerald-400">
+          <p className="mt-0.5 text-xl font-black tabular-nums text-emerald-400">
             {monthlyStats.sessionsCompleted}
           </p>
-          <p className="text-[11px] text-zinc-500">
-            {monthlyStats.trainedDays}{" "}
-            {monthlyStats.trainedDays === 1 ? "día entrenado" : "días entrenados"}
-          </p>
         </div>
-        <div className="rounded-xl border border-white/[0.08] bg-[#0e0f12] p-3.5">
+        <div className="rounded-xl border border-white/[0.08] bg-[#0e0f12] p-3">
           <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
-            Programados
+            Programadas
           </p>
-          <p className="mt-1 text-xl font-black tabular-nums text-white">
+          <p className="mt-0.5 text-xl font-black tabular-nums text-white">
             {monthlyStats.scheduledDaysInMonth}
           </p>
-          <p className="text-[11px] text-zinc-500">días en este mes</p>
         </div>
-        <div className="rounded-xl border border-white/[0.08] bg-[#0e0f12] p-3.5">
+        <div className="rounded-xl border border-white/[0.08] bg-[#0e0f12] p-3">
           <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
             Adherencia
           </p>
-          <p className="mt-1 text-xl font-black tabular-nums text-white">
+          <p className="mt-0.5 text-xl font-black tabular-nums text-white">
             {monthlyStats.adherencePct !== null
               ? `${monthlyStats.adherencePct}%`
               : "—"}
           </p>
-          <p className="text-[11px] text-zinc-500">desde tu asignación</p>
         </div>
       </div>
 
@@ -784,8 +767,7 @@ export default function StudentCalendarPage() {
         {selInfo.scheduled.length === 0 &&
           selInfo.extraCompletedLogs.length === 0 && (
             <p className="rounded-xl border border-white/[0.08] bg-[#060607] p-3.5 text-xs text-zinc-400">
-              Día de descanso activo / recuperación. ¡Aprovecha para cumplir tus
-              macros e hidratación!
+              Día de descanso activo.
             </p>
           )}
 

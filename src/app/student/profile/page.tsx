@@ -338,14 +338,7 @@ export default function StudentProfilePage() {
           onSubmit={handleSaveProfile}
           className="space-y-4 rounded-xl border border-white/[0.08] bg-[#0e0f12] p-5 sm:p-6"
         >
-          <div>
-            <h2 className="text-base font-semibold text-white">
-              Datos Personales
-            </h2>
-            <p className="mt-0.5 text-xs text-zinc-400">
-              Información básica y preferencia de guía visual en tus rutinas.
-            </p>
-          </div>
+          <h2 className="text-base font-semibold text-white">Datos Personales</h2>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
@@ -450,14 +443,7 @@ export default function StudentProfilePage() {
           onSubmit={handleSaveGoals}
           className="space-y-4 rounded-xl border border-white/[0.08] bg-[#0e0f12] p-5 sm:p-6"
         >
-          <div>
-            <h2 className="text-base font-semibold text-white">
-              Objetivos y Disponibilidad
-            </h2>
-            <p className="mt-0.5 text-xs text-zinc-400">
-              Se sincronizan automáticamente con el expediente de tu Coach.
-            </p>
-          </div>
+          <h2 className="text-base font-semibold text-white">Mis Metas</h2>
 
           {assignedMultiGoals.length > 0 && (
             <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3.5">
